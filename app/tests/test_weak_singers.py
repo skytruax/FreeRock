@@ -1,5 +1,6 @@
-"""A Knight Rock theme is not sung by a mandolin or a whistle where another can sing it over the band (orchestra.WEAK_TUNE, 2026-11-28: the
-day's swaps `revise-1128b`, Bitter Dirge's whistle and Soot Toll's mandolin given to the fiddle, +0.30 and +0.19 on SongEval's mean)."""
+"""A Knight Rock theme is not sung by a mandolin where another can sing it over the band (orchestra.WEAK_TUNE, 2026-11-28: the day's swaps
+`revise-1128b`, Soot Toll's mandolin given to the fiddle +0.19 on SongEval's mean; the mandolin's tunes pass 1 of 11. The whistle was in it at
+noon and left it the same afternoon: the liked songs' whistle tunes passed 5 of 9.)"""
 from __future__ import annotations
 
 from dataclasses import replace
@@ -19,9 +20,9 @@ def _take(character: orchestra.Character, take: int = 1) -> orchestra.Take:
 WEAK = orchestra.WEAK_SINGERS["knight"]
 
 
-def test_the_weak_voices_sing_high_so_the_first_mend_never_moved_them():
+def test_the_weak_voice_sings_high_so_the_first_mend_never_moved_it_and_the_whistle_is_not_one():
     assert all(orchestra.INSTRUMENTS[name].home >= orchestra.SINGS_OVER for name in WEAK)
-    assert "whistle" not in orchestra.WEAK_SINGERS.get("warcraft", ())
+    assert "mandolin" in WEAK and "whistle" not in WEAK and not orchestra.WEAK_SINGERS.get("warcraft")
 
 
 def test_a_character_whose_only_lead_is_a_mandolin_has_its_first_theme_sung_by_its_fiddle():
@@ -31,27 +32,28 @@ def test_a_character_whose_only_lead_is_a_mandolin_has_its_first_theme_sung_by_i
         assert take.solo == take.mate == "fiddle" and take.other not in WEAK and take.other != take.solo
 
 
-def test_where_nobody_else_can_sing_the_second_theme_the_weak_voice_still_does():
-    # last drink, Bitter Dirge's: a whistle and a fiddle and nobody else to sing. The swap gave the fiddle both themes; the writer keeps
-    # two singers (test_studio: the two themes can be told apart), and the fiddle has the first, the one heard most.
-    character = _character("knight", leads=("whistle",), strong=("fiddle",), under=(), pads=("strings slow",))
-    for number in (1, 2):
-        take = _take(character, number)
-        assert take.solo == "fiddle" and take.other == "whistle"
-
-
-def test_a_whistle_whose_turn_it_is_sings_neither_theme_where_the_fiddle_can():
-    character = _character("knight", leads=("fiddle", "whistle"), strong=("fiddle",))  # cutpurse alley
+def test_a_mandolin_whose_turn_it_is_sings_neither_theme_where_the_fiddle_can():
+    character = _character("knight", leads=("fiddle", "mandolin"), strong=("fiddle",))
     for number in (1, 2):
         take = _take(character, number)
         assert take.solo == "fiddle" and take.mate not in WEAK and take.third not in WEAK
 
 
-def test_the_valleys_voice_is_not_a_weak_one_where_another_can_sing_it():
-    character = _character("knight", leads=("whistle",), strong=("fiddle",), under=("whistle", "cello", "viola"))
-    for number in (1, 2, 3, 4, 5):                      # (with the whistle left in the valley's pool, take 5 draws it)
+def test_the_second_theme_is_not_a_weak_voices_where_another_can_sing_it():
+    # The lead guitar (G4) sings the first theme, and the mandolin, five semitones over it, is far enough from it to be drawn for the second.
+    character = _character("knight", leads=("mandolin",), strong=("lead guitar",), under=("mandolin", "cello", "viola"))
+    for number in (1, 2, 3, 4, 5):                      # (with the mandolin left in the second theme's pool, take 4 draws it)
         take = _take(character, number)
-        assert take.solo == "fiddle" and take.other not in WEAK and take.hush not in WEAK
+        assert take.solo == "lead guitar" and take.other not in WEAK and take.hush not in WEAK
+
+
+def test_where_nobody_else_can_sing_the_second_theme_the_weak_voice_still_does():
+    # A mandolin and a fiddle and nobody else to sing: the writer keeps two singers (test_studio: the two themes can be told apart), and the
+    # fiddle has the first, the one heard most.
+    character = _character("knight", leads=("mandolin",), strong=("fiddle",), under=(), pads=("strings slow",))
+    for number in (1, 2):
+        take = _take(character, number)
+        assert take.solo == "fiddle" and take.other == "mandolin"
 
 
 def test_a_character_with_no_other_singer_that_high_is_sung_as_it_was():
@@ -59,12 +61,14 @@ def test_a_character_with_no_other_singer_that_high_is_sung_as_it_was():
     assert _take(character, 1).solo == "mandolin"
 
 
-def test_warcraft_keeps_its_whistle():
-    character = _character("warcraft", leads=("whistle", "cello"), strong=("violins",))
-    assert {_take(character, number).solo for number in (1, 2)} == {"whistle"}
+def test_the_whistle_and_warcraft_keep_their_tunes():
+    knight = _character("knight", leads=("whistle", "fiddle"), strong=("fiddle",))       # open road's whistle tunes pass 4 of 5
+    assert "whistle" in {_take(knight, number).solo for number in (1, 2)}
+    warcraft = _character("warcraft", leads=("whistle", "cello"), strong=("violins",))
+    assert {_take(warcraft, number).solo for number in (1, 2)} == {"whistle"}
 
 
-def test_the_switch_puts_the_weak_voices_back_and_the_notes_are_the_same_either_way(monkeypatch):
+def test_the_switch_puts_the_weak_voice_back_and_the_notes_are_the_same_either_way(monkeypatch):
     character = _character("knight", leads=("mandolin",), strong=("fiddle",))
     mended = _take(character, 1)
     monkeypatch.setattr(orchestra, "WEAK_TUNE", False)

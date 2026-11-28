@@ -4533,17 +4533,18 @@ HIGH = ("flute", "piccolo", "whistle", "recorder", "ocarina", "pan flute", "gloc
 SINGS_OVER = 67            # G4, the clarinet's and the lead guitar's home: the english horn (65) and all under it are low leads
 BRIGHT_HEAVY = 0.85        # the weight from which a Knight Rock character with no high lead has its tune sung by a strong voice
 BRIGHT_TUNE = True         # False: the leads take turns as they did before 2026-11-28
-# (2026-11-28, noon: the day's swaps `revise-1128b`, docs/songwriting.md "Who carries the tune".) In Knight Rock a tune on the mandolin or the
-# whistle reads low however high it sits: over every song the judges have read the mandolin's pass 1 of 8 where the fiddle's pass 18 of 20,
-# and inside a song, given to the fiddle, the tune rose — Bitter Dirge's whistle +0.30 on SongEval's mean and +0.37 on its memorability,
-# Soot Toll's mandolin +0.19 and +0.20, where a second performance of one sheet moves 0.01. So in Knight Rock they sing neither theme where
-# the take has another singer over G4 — among its leads, or else its first strong voice that sings over and is not one of them: they leave
-# the leads' order, and the second theme (`other`) is not given to one of them either, unless nobody else can sing it (a character whose
-# only voices are a whistle and a fiddle: the swap gave the fiddle both themes; the writer keeps two singers, and the fiddle has the first,
-# the one heard most). Where the character has them besides (a strong voice at the moments, a pad) they still play. A character with no
-# other singer that high is sung as it was. Warcraft keeps them (its whistle's tunes pass 6 of 6).
-WEAK_SINGERS = {"knight": ("mandolin", "front mandolin", "whistle")}
-WEAK_TUNE = True           # False: a mandolin or a whistle sings a Knight Rock theme when its turn comes, as before 2026-11-28 noon
+# (2026-11-28, noon: the day's swaps `revise-1128b`, docs/songwriting.md "Who carries the tune".) In Knight Rock a tune on the mandolin reads
+# low however high it sits: over every song the judges have read the mandolin's pass 1 of 11, from a middle of C4 to B5, where the fiddle's
+# pass 18 of 20; and inside a song, given to the fiddle at its own pitch, Soot Toll's rose +0.19 on SongEval's mean and +0.20 on its
+# memorability, where a second performance of one sheet moves 0.01. So in Knight Rock it sings neither theme where the take has another
+# singer over G4 — among its leads, or else its first strong voice that sings over and is not one of them: it leaves the leads' order, and
+# the second theme (`other`) is not given to it either, unless nobody else can sing it (the writer keeps two singers, and the other has the
+# first theme, the one heard most). Where the character has it besides (a strong voice at the moments, a pad) it still plays. A character
+# with no other singer that high is sung as it was. (The whistle was in this at noon, on Bitter Dirge's swap, +0.30; the liked songs read the
+# same afternoon (`liked-1128`) passed 5 of 9 whistle tunes, open road's 4 of 5 and moon glade's 1 of 4, at any height: the song, not the
+# whistle. Bitter Dirge's whistle sat at D6 in the middle.) Warcraft keeps it all.
+WEAK_SINGERS = {"knight": ("mandolin", "front mandolin")}
+WEAK_TUNE = True           # False: a mandolin sings a Knight Rock theme when its turn comes, as before 2026-11-28 noon
 # The orchestra's own low drums: what the war drums stand in for while they play.
 LOW = ("boom", "great drum", "taiko", "deep")
 # A drummer fills with what is not keeping time (2026-11-20, the study: Downpour Surge II's summit the same 19 bars, its groove

@@ -931,17 +931,17 @@ Bitter Dirge's whistle and Soot Toll's mandolin to the fiddle, the choir of Bone
 Keg Toast's horns to a trumpet and Cinder Ritual's bass clarinet to a clarinet (their families' high voices), and two liked songs' tunes,
 Sentence March's english horn and Limping Shortcut's alto sax, to their bands' own lead guitars.
 
-*Nor by a mandolin or a whistle in Knight Rock* (`WEAK_TUNE`, 28 November, noon). Where a Knight Rock take has another singer over G4 —
-among its leads, or else its first strong voice that sings over and is not one of them — the mandolin and the whistle sing neither theme:
-they leave the leads' order, and the second theme is not given to one of them either, unless nobody else can sing it (a character whose
-only voices are a whistle and a fiddle, as Bitter Dirge's: the swap gave the fiddle both themes, but the writer keeps two singers, so the
-fiddle has the first theme, the one heard most, and the whistle the second). Where the character has them besides (a strong voice at the
-moments, a pad) they still play, and a character with no other singer that high is sung as it was. Why: the day's swaps gave Bitter
-Dirge's whistle, D6 in the middle, to the fiddle an octave down, and it rose +0.30 on SongEval's mean and +0.37 on its memorability; and
-Soot Toll's mandolin to the fiddle at its own pitch, +0.19 and +0.20, the instrument alone. On paper it moves the first theme in 190 of
-Knight Rock's 3888 family-takes over fourteen characters (five had the weak voice as their only lead, so it sang every take of theirs),
-and one of the ten new songs of the night of 28-29, Cutpurse Lane, whose whistle's 268 notes go to its fiddle. Warcraft keeps its whistle,
-whose tunes pass 6 of 6. (Writing it turned up an older fault: a wind note held past the take's end, its last chord left ringing, was
+*Nor by a mandolin in Knight Rock* (`WEAK_TUNE`, 28 November, noon; narrowed to the mandolin the same afternoon). Where a Knight Rock take
+has another singer over G4 — among its leads, or else its first strong voice that sings over and is not the mandolin — the mandolin sings
+neither theme: it leaves the leads' order, and the second theme is not given to it either, unless nobody else can sing it (the writer keeps
+two singers, and the other has the first theme, the one heard most). Where the character has it besides (a strong voice at the moments, a
+pad) it still plays, and a character with no other singer that high is sung as it was. Why: the mandolin's tunes pass 1 of 11 over every
+song the judges have read, from a middle of C4 to B5, and Soot Toll's, given to the fiddle at its own pitch, rose +0.19 on SongEval's mean
+and +0.20 on its memorability. On paper it moves the first theme in 112 of Knight Rock's 3888 family-takes over seven characters. THE
+WHISTLE WAS IN IT AT NOON, on Bitter Dirge's swap (its whistle at D6 in the middle, given to the fiddle an octave down: +0.30 and +0.37), AND
+LEFT IT THAT AFTERNOON: the liked songs read then (`liked-1128`) passed 5 of 9 whistle tunes at any height, open road's 4 of 5 and moon
+glade's 1 of 4 — the song, not the whistle. Bitter Dirge keeps its swap as that song's mend; no song of the night of 28-29 is changed by the
+rule (Cutpurse Lane keeps its whistle). Warcraft keeps both. (Writing it turned up an older fault: a wind note held past the take's end, its last chord left ringing, was
 taken up again by the breathing AT the end — lantern walk's harmonica at beat 736 of 736, in every take where the harmonica sings the
 tune. The breath that reaches the end is the last now: `breathe`.)
 
