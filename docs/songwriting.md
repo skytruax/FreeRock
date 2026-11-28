@@ -962,6 +962,24 @@ lifted a heavy song's low tune (Iron-Lung Hammer +0.36, Titanfall Verdict +0.34)
 not every song's. Brought back from resting by it: Bitter Dirge, Bone Rite II, Burning Stand III, Kraken Admiral II, Idol Sanctum II and
 Leviathan Queen.
 
+*What the liked songs' twenty-five revisions said* (28 November afternoon). The judges read the 55 liked songs never read before whose
+tune a weak carrier sang (`liked-1128`, the most heard first: Warcraft's choir, Knight Rock's mandolin, whistle, horns, english horn and
+trombone); 31 were under the bar, and 25 of them were revised beside themselves the same afternoon by the moves the morning had found,
+kept on +0.10 of both against that reading: TWENTY KEPT, TEN OF THEM NOW OVER THE BAR, five put back. A HEAVY KNIGHT SONG'S LOW BRASS TUNE
+GIVEN TO ITS BAND'S OWN LEAD GUITAR AN OCTAVE UP rose five of five (Regicide Levy +0.32, Smugglers' Haul +0.23, Cinder-Fed Grinder +0.23,
+Regicide Banquet +0.17, Cellar Ring +0.15), as the morning's demos did, both of which also went up an octave. A CHOIR THAT CARRIES THE TUNE
+half as much again as any other voice, given to the violins, rose seven of seven (Kraken Admiral +0.48, Cinder Caldera +0.37, Dread
+Master +0.29, Burning Caldera +0.22, Dawnward Dawn +0.20 from 2.16, Broken Wall and Smoking Crown +0.17); a choir that shares its tune
+about evenly with another voice rose under 0.10 (Sand-Choked Dynasty, Feathered Ziggurat; the morning's Scarab Necropolis and Idol
+Pyramid) — the share decides, not how low the song began. A WHISTLE CARRYING A SLOW SONG'S TUNE, given to the fiddle an octave down, rose
+six of six on moon glade (Dreaming Ballad II +0.40, Dreaming Serenade +0.32, Silver Glade three takes +0.18 to +0.21, Dreaming Ballad III
++0.15), seven with Bitter Dirge: over every judged Knight whistle tune the slow songs (74-86 bpm) pass 2 of 9 and the fast ones (112-123)
+5 of 7, so it is the slow song's high whistle, not the whistle (the writer's mend for it is the next by day). THE MANDOLIN TO THE FIDDLE rose
+where the mandolin sang alone (Ashen Street +0.14, Lazy River Swing I +0.15) and hardly where the fiddle already doubled most of its
+notes (Lazy River's three other takes, +0.05 to +0.09). What the study of the kept takes says, for the ear: wherever the fiddle or a lead
+guitar took a Knight tune, its top sits 10 to 14 dB over the liked stems — bright, the judges rose on every one; moon glade's pads are 16
+to 18 dB over in the top over a rhythm as far under: that character's palette.
+
 **Registers.** Each instrument has a range and a home (`orchestra.INSTRUMENTS`): flute 60–96 round
 79, violins 55–96 round 74, celli 36–72 round 50, basses 28–52 round 38, horns 41–74 round 58,
 trumpet 55–82 round 70, tuba 28–55 round 40. `Take.sing` places a line round the home and moves it
