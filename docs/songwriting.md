@@ -945,6 +945,23 @@ whose tunes pass 6 of 6. (Writing it turned up an older fault: a wind note held 
 taken up again by the breathing AT the end — lantern walk's harmonica at beat 736 of 736, in every take where the harmonica sings the
 tune. The breath that reaches the end is the last now: `breathe`.)
 
+*What the day's seventeen swaps said* (28 November, `revise-1128b`; each revision performed beside its take of before and kept only when
+SongEval's mean and memorability both rose 0.10 or more, against a reading of that very take — a second performance of one sheet moves
+0.01). THE CHOIR: given to the violins, at its own pitch or an octave up to sit nearest their home, eleven Warcraft choir tunes rose by
++0.21 on average and seven by 0.19 or more — Burning Stand III +0.40, Smoking Crown II +0.32, Bone Rite II +0.30, Idol Sanctum II +0.30,
+Burning Stand I +0.27 (a liked song, from under the bar to over it), Leviathan Queen +0.21 and +0.38 on memorability, Kraken Admiral II
++0.19 — and four not enough: Scarab Necropolis +0.05 (its choir shared the tune with a shenai and an english horn), Idol Pyramid +0.06,
+Smoking Crown III +0.08 and Cinder Summoning +0.09, the last two the lowest of all to begin with (2.11 and 1.99), where something besides
+the singer is weak. So a sung "ah" carrying the tune is a fault to mend in held songs; in the writer, the dark brass characters' choir
+sings as their first STRONG voice (bog beast, dark ritual, deep tide, frost wyrm, sea king, siege line, titan, volcano peak), and a mend
+there gives them violins they do not have: a change of their sound, to be weighed with tonight's four violins swaps first. THE FAMILY
+VOICE: a family's own high voice did nothing — Keg Toast's horns to a trumpet +0.04 (to violins, in the morning's demo, +0.11), Cinder
+Ritual's bass clarinet to a clarinet -0.06: the 79 characters whose palettes are all low are not mended so. A BAND'S OWN LEAD GUITAR
+lifted a heavy song's low tune (Iron-Lung Hammer +0.36, Titanfall Verdict +0.34) and doom's liked Sentence March from an english horn,
++0.22 (kept, over the bar), but not the chop's light Limping Shortcut from its alto sax, -0.06: the lead guitar is the heavy songs' mend,
+not every song's. Brought back from resting by it: Bitter Dirge, Bone Rite II, Burning Stand III, Kraken Admiral II, Idol Sanctum II and
+Leviathan Queen.
+
 **Registers.** Each instrument has a range and a home (`orchestra.INSTRUMENTS`): flute 60–96 round
 79, violins 55–96 round 74, celli 36–72 round 50, basses 28–52 round 38, horns 41–74 round 58,
 trumpet 55–82 round 70, tuba 28–55 round 40. `Take.sing` places a line round the home and moves it
