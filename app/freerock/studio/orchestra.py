@@ -4544,7 +4544,13 @@ BRIGHT_TUNE = True         # False: the leads take turns as they did before 2026
 # same afternoon (`liked-1128`) passed 5 of 9 whistle tunes, open road's 4 of 5 and moon glade's 1 of 4, at any height: the song, not the
 # whistle. Bitter Dirge's whistle sat at D6 in the middle.) Warcraft keeps it all.
 WEAK_SINGERS = {"knight": ("mandolin", "front mandolin")}
-WEAK_TUNE = True           # False: a mandolin sings a Knight Rock theme when its turn comes, as before 2026-11-28 noon
+# (2026-11-28, evening: the whistle came back, gated by the song's pace.) Over every Knight Rock whistle tune the judges have read, the slow
+# songs (74-86 bpm) pass 2 of 9, both on the bar, and the fast ones (112-123) 5 of 7, the two misses 0.03 short; and the seven slow ones whose
+# whistle's tune was given to the fiddle an octave down all rose, +0.15 to +0.40 (Bitter Dirge, and moon glade's six: `revise-1128b`). A
+# whistle sustains a slow tune at D6 thin and piercing, where it skips a fast one well: so under SLOW_BPM it is a weak singer like the mandolin.
+SLOW_WEAK = {"knight": ("whistle",)}
+SLOW_BPM = 100.0
+WEAK_TUNE = True           # False: a mandolin, or a slow song's whistle, sings a Knight Rock theme when its turn comes, as before 2026-11-28
 # The orchestra's own low drums: what the war drums stand in for while they play.
 LOW = ("boom", "great drum", "taiko", "deep")
 # A drummer fills with what is not keeping time (2026-11-20, the study: Downpour Surge II's summit the same 19 bars, its groove
@@ -4642,6 +4648,8 @@ class Take:
                 order = (over[0],) + tuple(name for name in order if name != over[0])
         # Nor is it sung by a voice that carries a tune badly in this style (WEAK_TUNE), where another sings over the band.
         weak = WEAK_SINGERS.get(ch.style, ()) if WEAK_TUNE else ()
+        if WEAK_TUNE and self.fam.bpm < SLOW_BPM:
+            weak = weak + SLOW_WEAK.get(ch.style, ())
         unsung: tuple[str, ...] = ()            # the weak voices taken out of this take's order (none where none was in it)
         if any(name in weak for name in order):
             kept = tuple(name for name in order if name not in weak)

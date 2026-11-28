@@ -61,11 +61,31 @@ def test_a_character_with_no_other_singer_that_high_is_sung_as_it_was():
     assert _take(character, 1).solo == "mandolin"
 
 
-def test_the_whistle_and_warcraft_keep_their_tunes():
-    knight = _character("knight", leads=("whistle", "fiddle"), strong=("fiddle",))       # open road's whistle tunes pass 4 of 5
+def test_a_fast_songs_whistle_and_warcraft_keep_their_tunes():
+    knight = _character("knight", leads=("whistle", "fiddle"), strong=("fiddle",), bpm=(120, 120))     # open road's, 121-123 bpm, pass 5 of 7
     assert "whistle" in {_take(knight, number).solo for number in (1, 2)}
-    warcraft = _character("warcraft", leads=("whistle", "cello"), strong=("violins",))
+    warcraft = _character("warcraft", leads=("whistle", "cello"), strong=("violins",), bpm=(80, 80))
     assert {_take(warcraft, number).solo for number in (1, 2)} == {"whistle"}
+
+
+def test_a_slow_songs_whistle_gives_its_tune_to_the_fiddle():
+    # (2026-11-28, evening: slow Knight whistle tunes pass 2 of 9, and the seven given to the fiddle an octave down all rose.)
+    slow = _character("knight", leads=("whistle",), strong=("fiddle",), bpm=(80, 80))      # moon glade's, 84-86 bpm; last drink's 74
+    for number in (1, 2, 3):
+        take = _take(slow, number)
+        assert take.solo == "fiddle" and take.mate == "fiddle"
+    assert orchestra.SLOW_BPM == 100.0 and orchestra.SLOW_WEAK["knight"] == ("whistle",)
+    edge = _character("knight", leads=("whistle",), strong=("fiddle",), bpm=(100, 100))    # at the line the whistle sings: only slower is slow
+    assert _take(edge, 1).solo == "whistle"
+
+
+def test_the_switch_gives_a_slow_songs_whistle_back_its_tune(monkeypatch):
+    slow = _character("knight", leads=("whistle",), strong=("fiddle",), bpm=(80, 80))
+    mended = _take(slow, 1)
+    monkeypatch.setattr(orchestra, "WEAK_TUNE", False)
+    before = _take(slow, 1)
+    assert mended.solo == "fiddle" and before.solo == "whistle"
+    assert mended.tune.notes == before.tune.notes                                       # no draw of the take's is spent on it
 
 
 def test_the_switch_puts_the_weak_voice_back_and_the_notes_are_the_same_either_way(monkeypatch):

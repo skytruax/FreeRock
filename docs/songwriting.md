@@ -940,8 +940,13 @@ song the judges have read, from a middle of C4 to B5, and Soot Toll's, given to 
 and +0.20 on its memorability. On paper it moves the first theme in 112 of Knight Rock's 3888 family-takes over seven characters. THE
 WHISTLE WAS IN IT AT NOON, on Bitter Dirge's swap (its whistle at D6 in the middle, given to the fiddle an octave down: +0.30 and +0.37), AND
 LEFT IT THAT AFTERNOON: the liked songs read then (`liked-1128`) passed 5 of 9 whistle tunes at any height, open road's 4 of 5 and moon
-glade's 1 of 4 — the song, not the whistle. Bitter Dirge keeps its swap as that song's mend; no song of the night of 28-29 is changed by the
-rule (Cutpurse Lane keeps its whistle). Warcraft keeps both. (Writing it turned up an older fault: a wind note held past the take's end, its last chord left ringing, was
+glade's 1 of 4 — the song, not the whistle. AND CAME BACK THAT EVENING, GATED BY THE PACE (`SLOW_WEAK`, `SLOW_BPM` 100): over every judged
+Knight whistle tune the slow songs (74-86 bpm) pass 2 of 9, both on the bar, and the fast ones (112-123) 5 of 7, the two misses 0.03 short;
+and the seven slow ones whose whistle's tune was given to the fiddle an octave down all rose, +0.15 to +0.40 (Bitter Dirge and six of moon
+glade's). A whistle sustains a slow tune at D6 thin and piercing, where it skips a fast one well. So in a Knight song slower than 100 bpm the
+whistle is a weak singer as the mandolin is; at 100 and faster it sings. On paper it moves the first theme in 43 family-takes (last drink,
+night watch, moon glade, lantern walk) and none of the night of 28-29's twenty songs (Cutpurse Lane is at 101 bpm, Soldier's Halt's fiddle
+carries its tune). Warcraft keeps both. (Writing it turned up an older fault: a wind note held past the take's end, its last chord left ringing, was
 taken up again by the breathing AT the end — lantern walk's harmonica at beat 736 of 736, in every take where the harmonica sings the
 tune. The breath that reaches the end is the last now: `breathe`.)
 
