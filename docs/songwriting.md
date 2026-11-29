@@ -995,6 +995,22 @@ character's, not the register's: slow horn tunes centred on middle C or under pa
 evenly at 110 bpm (Bellows Whistle 2.54), the oohs at 56 (Silent Hours 2.60), a celesta's ring (Twinkling Ring 2.51), and a flute at 77
 a hundredth under (Still Hearth).
 
+*A slow horn tune with nothing over it, given to the violins* (`orchestra.LOW_SLOW_SINGER`, 29 November). The morning's thirty new songs
+(made in the night lane's idle hours, 26 of them passed) held four Warcraft songs, three of them slow horn tunes with no lead voice over G4,
+as the night's two hoarfrost takes had been. On paper, over every Warcraft song the judges have read, the slow ones (90 bpm and under) whose
+lead has no voice of twenty notes or more centred over G4 pass 13 of 27, those with one 129 of 179; the fast ones 22 of 24 and 141 of 170,
+nothing between them (the orchestra's own, unrevised: 10 of 17 against 120 of 155). The 28th's horn swaps that failed had been fast songs
+with a piccolo or violins over the horns already: not this. FIVE SUCH SONGS HAD THEIR HORNS' TUNE GIVEN TO THE VIOLINS AT THE OCTAVE NEAREST
+THEIR HOME (`revise.py --swap horns violins`) AND ALL FIVE ROSE: Rimebound Crown +0.40/+0.47 to 3.10, Ice-Locked Host +0.41/+0.44 to 2.93,
+Blooded Oath +0.32/+0.38 to 3.02, Whispering Edict +0.30/+0.38 to 2.89, Standard-Bearer's Rest +0.19/+0.17 to 2.57 — +0.33 on the mean on
+average and +0.37 memorability, four of the five over the bar and in the player by 08:14. So the writer does it as the first draft is
+written (`lift_low_tune`, in `build.write`): a slow song of the orchestra's own whose lead has no voice centred over G4 and whose tune is the
+horns' has its tune on the violins, every other note as it was — four of the demo's songs written so are their kept revisions note for
+note. It reaches twenty of 1,020 slow takes of the orchestra's (takes 1 to 3), in four characters (the hoarfrost host, the warband halt, the
+shadow council, the last redoubt): not every slow song's tune on the violins. A cello's tune given so did not rise (Tar Quay, the 28th) and
+the violas' pass three of six as they are, so neither is moved; Blooded Oath's bass flute stands at G#4 and its songs keep their horns, though
+the demo's rose.
+
 **Registers.** Each instrument has a range and a home (`orchestra.INSTRUMENTS`): flute 60–96 round
 79, violins 55–96 round 74, celli 36–72 round 50, basses 28–52 round 38, horns 41–74 round 58,
 trumpet 55–82 round 70, tuba 28–55 round 40. `Take.sing` places a line round the home and moves it

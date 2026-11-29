@@ -38,67 +38,20 @@ def recipe_of(path: Path):
     return module.revise
 
 
-OUTSIDE = 0.02          # no more than this share of a tune's notes may need an octave to fit the instrument it is given to
-
-
 def swap_of(tag: str, player: str, octaves: int | None = None, why: str = ""):
     """The move the judges have answered to most (docs/songwriting.md, "Who carries the tune"; 28 November: a Warcraft choir carrying the
     tune half as much again as the next voice, given to the violins, rose in 13 songs of 14; a heavy Knight Rock song's low brass given to
     its band's own lead guitar an octave up, 7 of 7; a slow song's high whistle given to the fiddle an octave down, 7 of 7): a recipe that
     gives the tune — the song's busiest lead voice, which must be `tag` — to `player`, by whole octaves (`octaves`; by default the shift that
-    puts the tune's middle nearest the player's home). The few notes outside the player's range go an octave into it (more than OUTSIDE of
-    them and nothing is changed), and a note another voice of the player already plays at the same moment, pitch and length is played once.
-    Nothing else changes. Used from a scratch recipe on 28 November for every swap of that day and the next."""
-    import statistics
-
+    puts the tune's middle nearest the player's home), as orchestra.give_tune does (the writer gives a slow horn tune to the violins so,
+    29 November). Nothing else changes."""
     from freerock.studio import orchestra
 
     if player not in orchestra.INSTRUMENTS:
         raise KeyError("%r is not an instrument the orchestra has" % player)
 
     def revise(sheet: Sheet) -> tuple[str, str]:
-        key = "%s/%s/%d" % (sheet.style, sheet.family, sheet.take)
-        lead = sheet.parts.get("lead", {})
-        sung = [name for name, voice in lead.items() if voice.notes and not name.endswith(" at the moments")]
-        if tag not in sung:
-            raise ValueError("%s has no lead voice %r that sings (it has %s)" % (key, tag, ", ".join(sorted(sung)) or "none"))
-        busiest = max(sung, key=lambda name: len(lead[name].notes))
-        if busiest != tag:
-            raise ValueError("%s: the busiest lead voice is %r, not %r: the tune is not %r's to give" % (key, busiest, tag, tag))
-        voice, inst = lead[tag], orchestra.INSTRUMENTS[player]
-        was, pitches = voice.instrument, [note.pitch for note in voice.notes]
-        shift = octaves if octaves is not None else round((inst.home - statistics.median(pitches)) / 12.0)
-        moved_to = []
-        fitted = 0
-        for note in voice.notes:
-            pitch = note.pitch + 12 * shift
-            while pitch < inst.low:
-                pitch += 12
-                fitted += 1
-            while pitch > inst.high:
-                pitch -= 12
-                fitted += 1
-            moved_to.append(pitch)
-        if fitted > OUTSIDE * len(voice.notes):
-            raise ValueError("%s: %d of %d notes would need an octave to fit %s's %d-%d: not this instrument, or not at %+d octaves"
-                             % (key, fitted, len(voice.notes), player, inst.low, inst.high, shift))
-        for note, pitch in zip(voice.notes, moved_to):
-            note.pitch = pitch
-        voice.instrument = player
-        # (A note of the same instrument at the same moment, pitch AND length is the same note twice, which the same samples sound twice as
-        # loud: it is played once. A held chord's note that begins with a note of the tune is not: it goes on sounding after it, and stays.)
-        same = {(round(note.start * 12), note.pitch, round(note.length * 12)) for note in voice.notes}
-        once = 0
-        for parts in sheet.parts.values():
-            for other in parts.values():
-                if other is voice or other.instrument != player or not other.notes:
-                    continue
-                keep = [note for note in other.notes if (round(note.start * 12), note.pitch, round(note.length * 12)) not in same]
-                once += len(other.notes) - len(keep)
-                other.notes[:] = keep
-        what = "its tune (%s) given from %s, %d-%d, middle %g, to %s, %d-%d, middle %g%s%s" % (
-            tag, was, min(pitches), max(pitches), statistics.median(pitches), player, min(moved_to), max(moved_to), statistics.median(moved_to),
-            "; %d notes an octave into its range" % fitted if fitted else "", "; %d notes another %s already played with it played once" % (once, player) if once else "")
+        what = orchestra.give_tune(sheet, tag, player, octaves)
         return what, why or "who carries the tune is what the judges have answered to most (docs/songwriting.md, \"Who carries the tune\")"
 
     return revise

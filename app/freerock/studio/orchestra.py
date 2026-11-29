@@ -4533,6 +4533,97 @@ HIGH = ("flute", "piccolo", "whistle", "recorder", "ocarina", "pan flute", "gloc
 SINGS_OVER = 67            # G4, the clarinet's and the lead guitar's home: the english horn (65) and all under it are low leads
 BRIGHT_HEAVY = 0.85        # the weight from which a Knight Rock character with no high lead has its tune sung by a strong voice
 BRIGHT_TUNE = True         # False: the leads take turns as they did before 2026-11-28
+# (2026-11-29, the violins demo, `gate-1129`: docs/songwriting.md, "Who carries the tune".) Over every Warcraft song the judges have read, the
+# slow ones (90 bpm and under) whose lead has no voice centred over G4 pass 13 of 27, where the slow ones with one pass 129 of 179 (fast songs:
+# 22 of 24 and 141 of 170, nothing between them); five such songs held that night and the morning — horns in the middle at G#3 to F#4 over a
+# cello, a bass flute, a euphonium, a bass clarinet — had their horns' tune given to the violins at the octave nearest the violins' home
+# (`give_tune`, tools/revise.py --swap), and ALL FIVE ROSE, +0.19 to +0.41 on SongEval's mean (+0.33 on average, +0.37 on memorability), four
+# of them over the bar. So a slow song of the orchestra's own that the writer leaves with no lead voice that high has its tune, its busiest lead
+# voice, given to LOW_SLOW_SINGER when its first draft is written (`lift_low_tune`, build.write): the demo's own move, on the notes as written.
+# Only where the horns carry it (LOW_SLOW_FROM): the move was tried on horns, and a cello's slow tune given to the violins did not rise (Tar
+# Quay, 28 November), where the violas' in the same songs pass three of six as they are. A company plays its own (not tried); a fast song, and
+# a slow one with a voice over G4 (a crown, a flute, a viola up high), keep theirs.
+LOW_SLOW_SINGER = {"warcraft": "violins"}
+LOW_SLOW_FROM = {"warcraft": ("horns",)}
+LOW_SLOW_BPM = 90.0
+LOW_SLOW_VOICE = 20        # a lead voice of fewer notes than this (a fill, a call) is not counted as one that sings over G4
+FOLD_SHARE = 0.02          # no more than this share of a tune's notes may need an octave to fit the instrument it is given to
+
+
+def give_tune(sheet, tag: str, player: str, octaves: int | None = None) -> str:
+    """The tune — the sheet's busiest lead voice, which must be `tag` — given to `player`, by whole octaves (`octaves`; by default the shift that
+    puts the tune's middle nearest the player's home); the few notes outside the player's range go an octave into it, and a note another voice
+    of the player already plays at the same moment, pitch and length is played once. Nothing else changes. Says what it did; refuses (ValueError)
+    a voice that is not the busiest, and a shift that would fold more than FOLD_SHARE of the notes into the player's range."""
+    key = "%s/%s/%d" % (sheet.style, sheet.family, sheet.take)
+    if player not in INSTRUMENTS:
+        raise KeyError("%r is not an instrument the orchestra has" % player)
+    lead = sheet.parts.get("lead", {})
+    sung = [name for name, voice in lead.items() if voice.notes and not name.endswith(" at the moments")]
+    if tag not in sung:
+        raise ValueError("%s has no lead voice %r that sings (it has %s)" % (key, tag, ", ".join(sorted(sung)) or "none"))
+    busiest = max(sung, key=lambda name: len(lead[name].notes))
+    if busiest != tag:
+        raise ValueError("%s: the busiest lead voice is %r, not %r: the tune is not %r's to give" % (key, busiest, tag, tag))
+    voice, inst = lead[tag], INSTRUMENTS[player]
+    shift, moved_to, fitted = folded(voice.notes, player, octaves)
+    if fitted > FOLD_SHARE * len(voice.notes):
+        raise ValueError("%s: %d of %d notes would need an octave to fit %s's %d-%d: not this instrument, or not at %+d octaves"
+                         % (key, fitted, len(voice.notes), player, inst.low, inst.high, shift))
+    was, pitches = voice.instrument, [note.pitch for note in voice.notes]
+    for note, pitch in zip(voice.notes, moved_to):
+        note.pitch = pitch
+    voice.instrument = player
+    # (A note of the same instrument at the same moment, pitch AND length is the same note twice, which the same samples sound twice as loud:
+    # it is played once. A held chord's note that begins with a note of the tune is not: it goes on sounding after it, and stays.)
+    same = {(round(note.start * 12), note.pitch, round(note.length * 12)) for note in voice.notes}
+    once = 0
+    for parts in sheet.parts.values():
+        for other in parts.values():
+            if other is voice or other.instrument != player or not other.notes:
+                continue
+            keep = [note for note in other.notes if (round(note.start * 12), note.pitch, round(note.length * 12)) not in same]
+            once += len(other.notes) - len(keep)
+            other.notes[:] = keep
+    return "its tune (%s) given from %s, %d-%d, middle %g, to %s, %d-%d, middle %g%s%s" % (
+        tag, was, min(pitches), max(pitches), statistics.median(pitches), player, min(moved_to), max(moved_to), statistics.median(moved_to),
+        "; %d notes an octave into its range" % fitted if fitted else "", "; %d notes another %s already played with it played once" % (once, player) if once else "")
+
+
+def folded(notes, player: str, octaves: int | None = None) -> tuple[int, list[int], int]:
+    """The octaves a line is moved by to `player` (by default the shift putting its middle nearest the player's home), each note's pitch there
+    (the few outside the player's range an octave into it), and how many needed that."""
+    inst = INSTRUMENTS[player]
+    shift = octaves if octaves is not None else round((inst.home - statistics.median(note.pitch for note in notes)) / 12.0)
+    out, fitted = [], 0
+    for note in notes:
+        pitch = note.pitch + 12 * shift
+        while pitch < inst.low:
+            pitch += 12
+            fitted += 1
+        while pitch > inst.high:
+            pitch -= 12
+            fitted += 1
+        out.append(pitch)
+    return shift, out, fitted
+
+
+def lift_low_tune(sheet, fam: "Family", take: int) -> str:
+    """Where a slow song of the orchestra's own has no lead voice centred over G4 and its tune is the horns' (LOW_SLOW_FROM), its tune given
+    to LOW_SLOW_SINGER (`give_tune`): what was done, or "" where nothing is (another style, a company's take, a fast song, a voice over G4
+    already, a tune another instrument carries, a tune that will not fit)."""
+    player = LOW_SLOW_SINGER.get(sheet.style) if BRIGHT_TUNE else None
+    if player is None or fam.bpm > LOW_SLOW_BPM or band_of(fam, take):
+        return ""
+    lead = sheet.parts.get("lead", {})
+    sung = {name: voice for name, voice in lead.items() if voice.notes and not name.endswith(" at the moments")}
+    counted = [voice for voice in sung.values() if len(voice.notes) >= LOW_SLOW_VOICE]
+    if not counted or any(statistics.median(note.pitch for note in voice.notes) >= SINGS_OVER for voice in counted):
+        return ""
+    tag = max(sung, key=lambda name: len(sung[name].notes))
+    if sung[tag].instrument not in LOW_SLOW_FROM.get(sheet.style, ()) or folded(sung[tag].notes, player)[2] > FOLD_SHARE * len(sung[tag].notes):
+        return ""
+    return give_tune(sheet, tag, player)
 # (2026-11-28, noon: the day's swaps `revise-1128b`, docs/songwriting.md "Who carries the tune".) In Knight Rock a tune on the mandolin reads
 # low however high it sits: over every song the judges have read the mandolin's pass 1 of 11, from a middle of C4 to B5, where the fiddle's
 # pass 18 of 20; and inside a song, given to the fiddle at its own pitch, Soot Toll's rose +0.19 on SongEval's mean and +0.20 on its

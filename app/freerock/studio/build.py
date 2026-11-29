@@ -611,8 +611,10 @@ def write(fam: Family, take: int) -> Sheet:
              "sounds": band, "shape": character.form, "soft war": written.soft_war, "ducks under": [list(stroke) for stroke in strokes]}
     sheet = Sheet(style=character.style, family=fam.name, take=take, title=fam.title, tempo=fam.bpm, beats=fam.beats, form=form,
                   parts=written.voices, about=about)
-    sheet.revised("the first draft", "written by the studio's writer as %s (%s), and stacked on by its desk" % (character.name, fam.metre),
-                  by="the writer")
+    # A slow song of the orchestra's own with no lead voice over G4 has its tune given to the violins (orchestra.lift_low_tune).
+    lifted = orchestra.lift_low_tune(sheet, fam, take)
+    sheet.revised("the first draft", "written by the studio's writer as %s (%s), and stacked on by its desk%s" % (
+        character.name, fam.metre, "; %s (orchestra.LOW_SLOW_SINGER)" % lifted if lifted else ""), by="the writer")
     return sheet
 
 
