@@ -198,3 +198,68 @@ def test_a_reading_begun_in_the_minute_a_take_is_put_back_does_not_stand_for_it(
     assert gate.performed_since(read_now)                                    # put back after it: the gate reads the take again
     later = {"at": (datetime.datetime.now() + datetime.timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M"), "folder": str(folder)}
     assert not gate.performed_since(later)                                   # and a reading of it as it is put back stands
+
+
+HYMN = "warcraft/test-hymn-1/1"
+
+
+def _hymn(var: Path) -> Path:
+    """A choir carrying the tune (eight notes, middle G4) over an oboe's one, and the violins' pad, whose first note is the choir's first an
+    octave up."""
+    folder = var / "studio" / "warcraft" / "test-hymn-1" / "1"
+    folder.mkdir(parents=True)
+    choir = Voice(notes=[Note(float(beat), 1.0, 66 + beat % 3, 0.6) for beat in range(8)], instrument="choir")
+    sheet = Sheet(style="warcraft", family="test-hymn-1", take=1, title="Test Hymn", tempo=90.0, beats=4.0,
+                  form=[{"story": "open", "first": 0, "bars": 2, "part": "open"}],
+                  parts={"lead": {"choir": choir, "oboe": Voice(notes=[Note(0.5, 0.5, 72, 0.5)], instrument="oboe")},
+                         "texture": {"violins": Voice(notes=[Note(0.0, 1.0, 78, 0.4), Note(0.0, 4.0, 62, 0.4)], instrument="violins")}},
+                  history=[{"revision": 1, "when": "2026-11-20T10:00:00", "by": "the writer", "what": "the first draft", "why": "written"}])
+    sheet.save(folder / "sheet.json")
+    (folder / "track.json").write_text(json.dumps({"title": "Test Hymn"}), encoding="utf-8")
+    return folder
+
+
+def test_the_tune_is_given_to_another_instrument_by_the_octave_nearest_its_home(var):
+    """The proven move (28 November: a Warcraft choir carrying the tune, given to the violins, rose in 13 songs of 14), from the repository
+    and not a scratch recipe: the busiest lead voice's notes to the instrument, by the octave that puts its middle nearest that instrument's
+    home (G4 to the violins' D5: one up), the same note the violins already played with it played once, nothing else changed."""
+    _hymn(var)
+    tool = _tool()
+    sheet, what, why, moved = tool.revised(HYMN, tool.swap_of("choir", "violins", why="Test Hymn, 2.60/2.55: the choir sang it"))
+    tune = sheet.parts["lead"]["choir"]
+    assert tune.instrument == "violins" and [note.pitch for note in tune.notes] == [78 + beat % 3 for beat in range(8)]
+    assert [(note.start, note.length, note.pitch) for note in sheet.parts["texture"]["violins"].notes] == [(0.0, 4.0, 62)]   # the held note stays
+    assert [note.pitch for note in sheet.parts["lead"]["oboe"].notes] == [72]
+    assert what == "its tune (choir) given from choir, 66-68, middle 67, to violins, 78-80, middle 79; 1 notes another violins already played with it played once"
+    assert why == "Test Hymn, 2.60/2.55: the choir sang it" and sheet.history[-1]["what"] == what
+    down = tool.revised(HYMN, tool.swap_of("choir", "violins", octaves=0, why="x"))[0]                         # or by the octaves said
+    assert [note.pitch for note in down.parts["lead"]["choir"].notes][:3] == [66, 67, 68]
+
+
+def test_a_tune_is_not_given_away_by_a_voice_that_does_not_carry_it_nor_where_it_does_not_fit(var):
+    _hymn(var)
+    tool = _tool()
+    with pytest.raises(ValueError, match="the busiest lead voice is 'choir', not 'oboe'"):
+        tool.revised(HYMN, tool.swap_of("oboe", "violins", why="x"))
+    with pytest.raises(ValueError, match="no lead voice 'harp'"):
+        tool.revised(HYMN, tool.swap_of("harp", "violins", why="x"))
+    with pytest.raises(ValueError, match="8 of 8 notes would need an octave to fit violins's 55-96"):
+        tool.revised(HYMN, tool.swap_of("choir", "violins", octaves=3, why="x"))
+    with pytest.raises(KeyError):
+        tool.swap_of("choir", "kazoo")
+    assert json.loads((var / "studio" / "warcraft" / "test-hymn-1" / "1" / "sheet.json").read_text(encoding="utf-8"))["parts"]["lead"]["choir"]["instrument"] == "choir"
+
+
+def test_a_swap_from_the_command_line_says_why_and_keeps_the_take_of_before(var, monkeypatch, capsys):
+    folder = _hymn(var)
+    tool = _tool()
+    with pytest.raises(SystemExit):
+        tool.main([HYMN, "--swap", "choir", "violins", "--later"])                       # (why this song, for its sheet's history)
+    with pytest.raises(SystemExit):
+        tool.main([HYMN, "--swap", "choir", "violins", "--why", "x", "--recipe", "r.py"])  # one change at a time
+    monkeypatch.setattr(tool.sheets, "perform", lambda sheet: pytest.fail("performed at once"))
+    assert tool.main([HYMN, "--swap", "choir", "violins", "--why", "Test Hymn, 2.60/2.55", "--later"]) == 0
+    assert "its tune (choir) given from choir" in capsys.readouterr().out
+    saved = json.loads((folder / "sheet.json").read_text(encoding="utf-8"))
+    assert saved["parts"]["lead"]["choir"]["instrument"] == "violins" and saved["history"][-1]["why"] == "Test Hymn, 2.60/2.55"
+    assert json.loads((var / "studio-demo" / "before-revise" / HYMN / "sheet.json").read_text(encoding="utf-8"))["parts"]["lead"]["choir"]["instrument"] == "choir"

@@ -3144,6 +3144,10 @@ that morning, none of them judged. So:
    a tenth, else `revise.py --back`. A reading under a gate's label made after the revision may be of the revision itself (the gate goes round), so `--revised` leaves it out; a reading
    of the kept take is of the take of before whenever it was made. A reading is dated by the minute its recordings were read (`judges.py`), and a take put back by the next whole minute,
    so that no reading begun before it was put back stands for it (2026-11-29: Poisoned Throne's revision, read by the night's gate as it was put back, had kept its reading).
+   The move the judges have answered to most is in `revise.py` itself: `--swap <voice> <instrument> --why "<its reading, what carried it>"` gives the tune (the song's busiest
+   lead voice, which must be the one named) to another instrument by the octave nearest that instrument's home (`--octaves` to say), and refuses where more than one note in fifty
+   would need folding into its range. It is for a song UNDER the bar whose carrier is one the judges hold down ("Who carries the tune"): every Warcraft song in the player whose
+   choir carries its tune passes (2.72 to 3.10 on 29 November) and keeps its choir, a colour of its own — giving every choir's tune to the violins would make the style one sound.
 7. The night's further takes are chosen on paper: `tools/next_takes.py <style> --write` gives the families with a take that passed whose next take is the house's own players', with
    who would carry each one's tune; a chosen list is written on paper with `--paper <list>` (any already staged is said) before it is queued.
 
