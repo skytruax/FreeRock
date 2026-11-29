@@ -20,6 +20,7 @@ import json
 import os
 import shutil
 import sys
+import time
 from pathlib import Path
 
 from freerock.studio import sheet as sheets
@@ -94,7 +95,12 @@ def main(argv: list[str] | None = None) -> int:
         # is older than the reading, so a reading of the revision made under a gate's label before it was put back — the gate reads what is
         # performed again while it goes round — would stand for the take of before, which never had it. The take as it stands now is newer
         # than any reading of either, and the gate reads it again.)
-        os.utime(folder / "track.json")
+        # (29 November: and newer by the minute a reading's time is kept to. A reading is dated by the minute its recordings were read
+        # (tools/judges.py), and the gate takes a take to be performed again only when its track.json is a minute newer than that
+        # (gate.performed_since): Poisoned Throne's revision, read by the night's gate from 05:07 and put back at 05:07:45, kept its
+        # reading. The take put back is dated by the next whole minute, so that no reading begun before it was put back stands for it.)
+        then = (int(time.time()) // 60 + 1) * 60
+        os.utime(folder / "track.json", (then, then))
         print("%s: the take of before its revision is back" % args.track)
         return 0
     if not args.recipe:

@@ -178,3 +178,23 @@ def test_a_take_put_back_is_newer_than_any_reading_of_its_revision(var, tmp_path
     assert tool.main([TRACK, "--back"]) == 0
     assert gate.performed_since(revision_read)                               # the take put back is read again, not given the revision's reading
     assert abs((kept / "track.json").stat().st_mtime - long_ago) < 1
+
+
+def test_a_reading_begun_in_the_minute_a_take_is_put_back_does_not_stand_for_it(var, tmp_path, monkeypatch):
+    """(2026-11-29: Poisoned Throne's revision was read by the night's gate from 05:07 to 05:09 and put back at 05:07:45 — a reading is
+    dated by the minute, and the gate takes a take to be performed again only when its track.json is a minute newer than its reading — so
+    the reading of the revision's recordings stood for the take put back.)"""
+    import datetime
+    spec = importlib.util.spec_from_file_location("gate", REPO / "tools" / "gate.py")
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    folder, tool = _staged(var), _tool()
+    recipe = tmp_path / "softer.py"
+    recipe.write_text(RECIPE, encoding="utf-8")
+    monkeypatch.setattr(tool.sheets, "perform", lambda sheet: pytest.fail("performed at once"))
+    assert tool.main([TRACK, "--recipe", str(recipe), "--later"]) == 0
+    read_now = {"at": datetime.datetime.now().strftime("%Y-%m-%dT%H:%M"), "folder": str(folder)}     # its recordings read this minute
+    assert tool.main([TRACK, "--back"]) == 0
+    assert gate.performed_since(read_now)                                    # put back after it: the gate reads the take again
+    later = {"at": (datetime.datetime.now() + datetime.timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M"), "folder": str(folder)}
+    assert not gate.performed_since(later)                                   # and a reading of it as it is put back stands

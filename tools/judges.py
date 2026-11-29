@@ -172,7 +172,10 @@ def judge(bench: Bench, folder: Path, label: str = "") -> dict:
     song = bench.song(song_of(meta, audio, rate), rate)
     mean = lambda values: round(float(np.mean(values)), 4) if values else None
     record = {
-        "at": datetime.datetime.now().isoformat(timespec="minutes"), "folder": str(folder.resolve()), "style": style,
+        # (29 November: dated by the minute its recordings were read, not by when its scores were written a minute or two later. A take put
+        # back or performed again while it was read — Poisoned Throne, put back at 05:07:45 while the night's gate read it from 05:07 to
+        # 05:09 — looked older than a reading of the recordings it no longer has, and that reading stood for it (gate.performed_since).)
+        "at": datetime.datetime.fromtimestamp(began).isoformat(timespec="minutes"), "folder": str(folder.resolve()), "style": style,
         "take": "%s/%s" % (folder.parent.name, folder.name), "title": meta.get("title", ""), "label": label,
         "songeval": song,
     }
