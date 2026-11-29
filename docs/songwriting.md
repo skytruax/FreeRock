@@ -3150,6 +3150,10 @@ that morning, none of them judged. So:
    choir carries its tune passes (2.72 to 3.10 on 29 November) and keeps its choir, a colour of its own — giving every choir's tune to the violins would make the style one sound.
 7. The night's further takes are chosen on paper: `tools/next_takes.py <style> --write` gives the families with a take that passed whose next take is the house's own players', with
    who would carry each one's tune; a chosen list is written on paper with `--paper <list>` (any already staged is said) before it is queued.
+8. After any build, `tools/standing.py <style> ...` says that each bucket built is whole (every clip's file there, every piece with its clips and its next, every track's chain
+   ending in a close) and clean (no song whose sheet was first written after the gate began, 2026-11-24T20:00, that `admitted.txt` does not let in; a revision of an older
+   song is dated by its first draft), and ends with 1 if not. House's bucket is not clean until it is built again: its 94 songs written after the gate began came in before it
+   (on 29 November, waiting for the listener's word to rebuild House).
 
 The library's windows are few still (five Knight Rock songs, six Warcraft, none of House's: `gate.py library` says "THIN"): two windows of twenty-four liked songs in each style are owed, the most
 played first (`gate.py pick <style>`), under the label `library`, before a song is read by its windows. Its whole takes are many: 130, 62 and 69.
