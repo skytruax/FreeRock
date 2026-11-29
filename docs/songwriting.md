@@ -1007,9 +1007,14 @@ average and +0.37 memorability, four of the five over the bar and in the player 
 written (`lift_low_tune`, in `build.write`): a slow song of the orchestra's own whose lead has no voice centred over G4 and whose tune is the
 horns' has its tune on the violins, every other note as it was — four of the demo's songs written so are their kept revisions note for
 note. It reaches twenty of 1,020 slow takes of the orchestra's (takes 1 to 3), in four characters (the hoarfrost host, the warband halt, the
-shadow council, the last redoubt): not every slow song's tune on the violins. A cello's tune given so did not rise (Tar Quay, the 28th) and
-the violas' pass three of six as they are, so neither is moved; Blooded Oath's bass flute stands at G#4 and its songs keep their horns, though
-the demo's rose.
+shadow council, the last redoubt): not every slow song's tune on the violins. A cello's tune given so rose a little and under the rule's
+tenth, three times of three (the cello demo, `revise-1129b`, the same morning: Ash-Cross Grace +0.05/+0.10, Wax-Sealed Table +0.01/+0.04, and
+Tar Quay on the 28th +0.09/+0.09 — the horns' rose a third of a point), and the violas' pass three of six as they are, so neither is moved;
+Blooded Oath's bass flute stands at G#4 and its songs keep their horns, though the demo's rose. Nor is it the slow-bowed violins' bowing: their
+tunes pass 2 of 8 against the violins' 49 of 62, but four held slow songs whose high tune they carried, given to the violins (`revise-1129c`:
+three an octave down, to the violins' home, and Tidal Bell at its own pitch, the bowing alone), rose +0.04 on average and Tidal Bell not at
+all (Shadow Boughs +0.02, Midnight Hour +0.05, Midnight Watch +0.10/+0.09, a hundredth short): what holds those slowest haunted and mystic
+songs down (56 to 66 bpm) is not who bows their tune.
 
 **Registers.** Each instrument has a range and a home (`orchestra.INSTRUMENTS`): flute 60–96 round
 79, violins 55–96 round 74, celli 36–72 round 50, basses 28–52 round 38, horns 41–74 round 58,
