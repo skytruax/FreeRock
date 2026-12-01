@@ -63,3 +63,26 @@ def test_a_family_that_passed_has_its_next_take_made_by_the_houses_own_players(t
     assert lines[0].startswith(passed) and " bpm " in lines[0] and title in lines[0] and "STAGED ALREADY" not in lines[0]
     assert lines[1].startswith(held) and lines[1].endswith("STAGED ALREADY")
     assert not (stage / passed / "2").exists()
+
+
+def test_a_take_staged_before_the_sheets_were_kept_is_there_and_never_offered_again(tmp_path, capsys):
+    """(2026-12-01: Cliff Coast II's take 2, made on 19 November before a take's sheet was kept, has recordings and no sheet; counting only
+    sheets offered take 2 as the next to make, and the night lane performed a new first draft over a song in the player.)"""
+    tool = _tool()
+    own = sorted((fam for fam, _ in build.plan() if fam.character.style == "knight" and not orchestra.band_of(fam, 3)), key=lambda fam: fam.name)
+    name = own[0].name
+    stage = tmp_path / "studio" / "knight"
+    rows = [_row("liked-%d/1" % n, 3.0 + n / 10, stage / ("liked-%d" % n) / "1", label="watch") for n in range(8)]
+    rows.append(_row(name + "/1", 3.5, _staged(stage, name, 1)))
+    old = stage / name / "2"
+    old.mkdir(parents=True)
+    (old / "track.json").write_text("{}", encoding="utf-8")                  # recordings and no sheet: an older song
+    log = tmp_path / "judged.jsonl"
+    log.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    assert tool.main(["knight", "--var", str(tmp_path), "--log", str(log)]) == 0
+    out = capsys.readouterr().out
+    assert "%s take 3   passed 1 of 1" % name.ljust(34) in out and "take 2" not in out
+    listed = tmp_path / "tonight.txt"
+    listed.write_text("%s 2\n" % name, encoding="utf-8")
+    assert tool.main(["--paper", str(listed), "--var", str(tmp_path)]) == 0
+    assert capsys.readouterr().out.rstrip().endswith("STAGED ALREADY")

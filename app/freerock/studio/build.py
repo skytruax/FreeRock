@@ -480,8 +480,16 @@ def stage(fam: Family, take: int) -> dict:
     """Writes one take of a family as its sheet and performs it (`write`, `perform`). Returns what it measured. The
     REAPER project is kept (see `project_of`), and the sheet beside the staged track. A take whose sheet a musician has
     revised is performed from its sheet (`sheet.revised_of`)."""
-    from .sheet import revised_of
-    return perform(revised_of(fam.character.style, fam.name, take) or write(fam, take))
+    from .sheet import path_of, revised_of
+    revised = revised_of(fam.character.style, fam.name, take)
+    if revised is None:
+        # (2026-12-01: a take staged before its sheet was kept, 18 November and earlier, has recordings and no sheet: a first draft written now
+        # is another song, and on the night of 29-30 November one was performed over Cliff Coast II, a song in the player. It is refused.)
+        folder = path_of("%s/%s/%d" % (fam.character.style, fam.name, take)).parent
+        if (folder / "track.json").is_file() and not (folder / "sheet.json").is_file():
+            raise FileExistsError("%s/%s/%d is an older song staged before its sheet was kept: a first draft written now would be another song "
+                                  "performed over it (choose the next take: tools/next_takes.py)" % (fam.character.style, fam.name, take))
+    return perform(revised or write(fam, take))
 
 
 def write(fam: Family, take: int) -> Sheet:

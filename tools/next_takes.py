@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gate  # noqa: E402
 
 VAR = gate.VAR
+TAKEN = ("sheet.json", "track.json")      # what of a take, staged, says it is there
 
 
 def readings(rows: list[dict], var: Path, style: str) -> dict[str, dict]:
@@ -52,11 +53,16 @@ def tally(rows: list[dict], var: Path, style: str) -> dict[str, dict]:
         raise ValueError("No whole readings of %s's liked library to hold its songs to (tools/gate.py library)" % style)
     read = readings(rows, var, style)
     out: dict[str, dict] = {}
-    for folder in sorted((Path(var) / "studio" / style).glob("*/*/sheet.json")):
-        family, take = folder.parent.parent.name, folder.parent.name
+    # (2026-12-01: a take is there if anything of it is staged, its sheet or its recordings. Takes made before 18 November have no sheet,
+    # and counting only sheets offered Cliff Coast II's take 2 as the next to make: the night lane of 29-30 November performed a new first
+    # draft over an older song in the player.)
+    for folder in sorted(path.parent for path in (Path(var) / "studio" / style).glob("*/*/*") if path.name in TAKEN):
+        family, take = folder.parent.name, folder.name
         if not take.isdigit():
             continue
         each = out.setdefault(family, {"takes": [], "read": 0, "passed": 0})
+        if int(take) in each["takes"]:
+            continue
         each["takes"].append(int(take))
         row = read.get("%s/%s" % (family, take))
         if row is None:
@@ -126,7 +132,8 @@ def main(argv: list[str] | None = None) -> int:
             family, take = line.split()[:2]
             if family not in plan:
                 raise KeyError("%s is not a family the plan has (%s)" % (family, args.paper))
-            staged = (Path(args.var) / "studio" / plan[family].character.style / family / take / "sheet.json").is_file()
+            folder = Path(args.var) / "studio" / plan[family].character.style / family / take
+            staged = any((folder / name).is_file() for name in TAKEN)
             print(said(family, int(take), on_paper(plan[family], int(take))) + ("  STAGED ALREADY" if staged else ""))
         return 0
     if not args.style:

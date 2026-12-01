@@ -263,3 +263,16 @@ def test_a_swap_from_the_command_line_says_why_and_keeps_the_take_of_before(var,
     saved = json.loads((folder / "sheet.json").read_text(encoding="utf-8"))
     assert saved["parts"]["lead"]["choir"]["instrument"] == "violins" and saved["history"][-1]["why"] == "Test Hymn, 2.60/2.55"
     assert json.loads((var / "studio-demo" / "before-revise" / HYMN / "sheet.json").read_text(encoding="utf-8"))["parts"]["lead"]["choir"]["instrument"] == "choir"
+
+
+def test_an_older_song_staged_before_its_sheet_was_kept_is_not_performed_over(var, monkeypatch):
+    """(2026-12-01: Cliff Coast II's take 2, staged on 19 November with no sheet, had a new first draft performed over it by the night lane.)"""
+    folder = var / "studio" / "knight" / "test-song-1" / "2"
+    folder.mkdir(parents=True)
+    (folder / "track.json").write_text(json.dumps({"title": "Test Song"}), encoding="utf-8")
+    monkeypatch.setattr(build, "perform", lambda sheet: pytest.fail("performed over an older song"))
+    monkeypatch.setattr(build, "write", lambda fam, take: _sheet())
+    fam = type("Family", (), {"name": "test-song-1", "character": type("Character", (), {"style": "knight"})})()
+    with pytest.raises(FileExistsError, match="an older song staged before its sheet was kept"):
+        build.stage(fam, 2)
+    assert not (folder / "sheet.json").exists()
