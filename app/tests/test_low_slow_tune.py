@@ -43,6 +43,22 @@ def test_a_slow_horn_tune_with_no_voice_over_g4_is_the_violins_and_nothing_else_
     assert "LOW_SLOW_SINGER" not in plain.history[-1]["why"]
 
 
+def test_a_slow_trombone_tune_with_no_voice_over_g4_is_the_violins_too(monkeypatch):
+    # (2026-12-01, the trombone demo: Pig-Iron Gate +0.30/+0.23, Rattlebone Road +0.21/+0.24, Pig-Iron Ward +0.15/+0.15 on the violins)
+    fam = PLAN["highland-smelter-ward-3"]                        # Pig-Iron Ward, 88 bpm: its trombone at C3 to A#4
+    lifted = build.write(fam, 1)
+    monkeypatch.setattr(orchestra, "LOW_SLOW_FROM", {"warcraft": ("horns",)})
+    plain = build.write(fam, 1)
+    tune, was = _busiest(lifted), _busiest(plain)
+    assert was.instrument == "trombone" and tune.instrument == "violins"
+    assert [note.pitch for note in tune.notes] == [note.pitch + 12 for note in was.notes]
+    assert [(note.start, note.length) for note in tune.notes] == [(note.start, note.length) for note in was.notes]
+    a, b = _notes(lifted), _notes(plain)
+    differ = {key for key in set(a) | set(b) if a.get(key) != b.get(key)}
+    assert differ and all(a[key][0] == "violins" for key in differ)
+    assert "its tune (trombone) given from trombone" in lifted.history[-1]["why"]
+
+
 def test_a_fast_song_a_companys_take_and_a_tune_with_a_voice_over_g4_keep_theirs(monkeypatch):
     fast = next(fam for fam in PLAN.values() if fam.character.style == "warcraft" and fam.bpm > orchestra.LOW_SLOW_BPM
                 and _busiest(build.write(fam, 1)).instrument == "horns")

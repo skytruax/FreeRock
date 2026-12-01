@@ -1015,6 +1015,10 @@ tunes pass 2 of 8 against the violins' 49 of 62, but four held slow songs whose 
 three an octave down, to the violins' home, and Tidal Bell at its own pitch, the bowing alone), rose +0.04 on average and Tidal Bell not at
 all (Shadow Boughs +0.02, Midnight Hour +0.05, Midnight Watch +0.10/+0.09, a hundredth short): what holds those slowest haunted and mystic
 songs down (56 to 66 bpm) is not who bows their tune.
+A slow TROMBONE tune with nothing over it is lifted the same way (`LOW_SLOW_FROM`, 1 December): given to the violins, Pig-Iron Gate
+rose +0.30/+0.23 on the 28th, and the two staged songs the writer's rule would reach with the trombone in it, Rattlebone Road
++0.21/+0.24 to 3.13 and Pig-Iron Ward +0.15/+0.15 to 3.01 (`revise-1201`), three of three, all over the bar. Of 707 staged Warcraft
+takes only 11 carry their tune on the trombone, and Catacomb Vault's, under a full choir centred over G4, is not the case.
 
 **Registers.** Each instrument has a range and a home (`orchestra.INSTRUMENTS`): flute 60–96 round
 79, violins 55–96 round 74, celli 36–72 round 50, basses 28–52 round 38, horns 41–74 round 58,

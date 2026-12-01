@@ -4543,8 +4543,11 @@ BRIGHT_TUNE = True         # False: the leads take turns as they did before 2026
 # Only where the horns carry it (LOW_SLOW_FROM): the move was tried on horns, and a cello's slow tune given to the violins did not rise (Tar
 # Quay, 28 November), where the violas' in the same songs pass three of six as they are. A company plays its own (not tried); a fast song, and
 # a slow one with a voice over G4 (a crown, a flute, a viola up high), keep theirs.
+# (2026-12-01, the trombone demo, `revise-1201`.) The trombone's slow tune with nothing over G4 is lifted too: given to the violins, Pig-Iron
+# Gate rose +0.30/+0.23 (28 November), Rattlebone Road +0.21/+0.24 and Pig-Iron Ward +0.15/+0.15 (1 December), three of three over the bar;
+# they are the only staged songs the move reaches (of 707 Warcraft takes 11 carry their tune on the trombone).
 LOW_SLOW_SINGER = {"warcraft": "violins"}
-LOW_SLOW_FROM = {"warcraft": ("horns",)}
+LOW_SLOW_FROM = {"warcraft": ("horns", "trombone")}
 LOW_SLOW_BPM = 90.0
 LOW_SLOW_VOICE = 20        # a lead voice of fewer notes than this (a fill, a call) is not counted as one that sings over G4
 FOLD_SHARE = 0.02          # no more than this share of a tune's notes may need an octave to fit the instrument it is given to
