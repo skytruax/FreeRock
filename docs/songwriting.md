@@ -3174,7 +3174,8 @@ that morning, none of them judged. So:
    would need folding into its range. It is for a song UNDER the bar whose carrier is one the judges hold down ("Who carries the tune"): every Warcraft song in the player whose
    choir carries its tune passes (2.72 to 3.10 on 29 November) and keeps its choir, a colour of its own — giving every choir's tune to the violins would make the style one sound.
 7. The night's further takes are chosen on paper: `tools/next_takes.py <style> --write` gives the families with a take that passed whose next take is the house's own players', with
-   who would carry each one's tune; a chosen list is written on paper with `--paper <list>` (any already staged is said) before it is queued.
+   who would carry each one's tune; a chosen list is written on paper with `--paper <list>` (any already staged is said) before it is queued:
+   the lane's list itself ("family/take" words), or "family take" a line.
    A take is there if its sheet or its recordings are staged: the takes made before 18 November have no sheet, and counting sheets alone
    offered Cliff Coast II's take 2 as new, which the night lane of 29-30 November performed a new first draft over, a song in the player
    (its pieces as the player had them are kept in `var/studio-demo/overwritten-1130`). `build.stage` now refuses such a take outright.

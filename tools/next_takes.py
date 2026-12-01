@@ -119,7 +119,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("style", nargs="?", choices=("knight", "warcraft", "house"))
     parser.add_argument("--write", action="store_true", help="write each one's next take on paper")
     parser.add_argument("--most", type=int, default=0, help="say no more than this many")
-    parser.add_argument("--paper", default="", help='a list of takes to write on paper, "family take" a line')
+    parser.add_argument("--paper", default="", help='a list of takes to write on paper: a lane\'s list ("family/take", any number a line) '
+                                                    'or "family take" a line')
     parser.add_argument("--var", default=str(VAR))
     parser.add_argument("--log", default=str(VAR / "passes" / "judged3.jsonl"))
     args = parser.parse_args(argv)
@@ -129,12 +130,16 @@ def main(argv: list[str] | None = None) -> int:
         for line in Path(args.paper).read_text(encoding="utf-8").splitlines():
             if not line.strip() or line.startswith("#"):
                 continue
-            family, take = line.split()[:2]
-            if family not in plan:
-                raise KeyError("%s is not a family the plan has (%s)" % (family, args.paper))
-            folder = Path(args.var) / "studio" / plan[family].character.style / family / take
-            staged = any((folder / name).is_file() for name in TAKEN)
-            print(said(family, int(take), on_paper(plan[family], int(take))) + ("  STAGED ALREADY" if staged else ""))
+            # (2026-12-01: a lane's list is "family/take" words, all on one line; read as "family take" its first word was no family, and
+            # the check of a night's lists before 23:00 stopped at it, unnoticed under a count of what it said.)
+            words = line.split()
+            pairs = [word.rsplit("/", 1) for word in words] if all("/" in word for word in words) else [words[:2]]
+            for family, take in pairs:
+                if family not in plan:
+                    raise KeyError("%s is not a family the plan has (%s)" % (family, args.paper))
+                folder = Path(args.var) / "studio" / plan[family].character.style / family / take
+                staged = any((folder / name).is_file() for name in TAKEN)
+                print(said(family, int(take), on_paper(plan[family], int(take))) + ("  STAGED ALREADY" if staged else ""))
         return 0
     if not args.style:
         parser.error("say the style, or --paper")

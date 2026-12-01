@@ -63,6 +63,11 @@ def test_a_family_that_passed_has_its_next_take_made_by_the_houses_own_players(t
     assert lines[0].startswith(passed) and " bpm " in lines[0] and title in lines[0] and "STAGED ALREADY" not in lines[0]
     assert lines[1].startswith(held) and lines[1].endswith("STAGED ALREADY")
     assert not (stage / passed / "2").exists()
+    # A lane's own list, "family/take" words on one line, is read the same.
+    lane = tmp_path / "00-new-knight.txt"
+    lane.write_text("%s/2 %s/1\n" % (passed, held), encoding="utf-8")
+    assert tool.main(["--paper", str(lane), "--var", str(tmp_path)]) == 0
+    assert capsys.readouterr().out.splitlines() == lines
 
 
 def test_a_take_staged_before_the_sheets_were_kept_is_there_and_never_offered_again(tmp_path, capsys):
