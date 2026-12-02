@@ -5,7 +5,11 @@ ends in a close. Clean: no track in a bucket whose sheet was first written after
 new is in the player until it has been held to the liked library") unless it is let in (var/studio/<style>/admitted.txt, which
 tools/rest.py back writes). A take with no sheet is older than the sheets and is counted, not held against it (130 of Warcraft's, all
 made on 19 November and never read; a take's sheet has been kept since 18 November). Revisions of older songs are not new songs: a take is
-dated by its first draft, not by when it was last performed.
+dated by its first draft, not by when it was last performed. And no song a band, a company or an act plays (not the house's own players:
+orchestra.band_of, club.act_of) is in a bucket without Sky's word, that is, unless admitted.txt lets it in, whenever it was written: the gate
+lets only the house's own players' songs in by itself (2026-12-02: eighteen Knight Rock band songs that came in on 24 November, before the
+gate, were still in the player, fifteen of them never passed by the judges, and Sky: "some of the new knight rock bands sound like real
+shit do some more checks and balances"). House's acts are club's, which needs numba (`uv run --no-sync --with numba`).
 
     cd app && uv run --no-sync python ../tools/standing.py [knight warcraft house]     (all three if none is said)
 
@@ -55,6 +59,30 @@ def let_in(var: Path, style: str) -> set[str]:
     return {line.split()[0] for line in listed.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")}
 
 
+def players(style: str):
+    """Who plays a take of a family of a style: a function (family, take) -> "" for the house's own players, the band's, the company's or
+    the act's name, or None for a family the plan does not have."""
+    if style == "house":
+        from freerock.studio import club, house
+        families = {fam.name: fam for fam in house.PLAN}
+        return lambda family, take: club.act_of(families[family], take) if family in families else None
+    from freerock.studio import build, orchestra
+    families = {fam.name: fam for fam, _ in build.plan() if fam.character.style == style}
+    return lambda family, take: orchestra.band_of(families[family], take) if family in families else None
+
+
+def without_word(var: Path, style: str, tracks: list[str]) -> list[tuple[str, str]]:
+    """The tracks (style/family/take) that a band, a company or an act plays and admitted.txt does not let in, with who plays them."""
+    admitted, who = let_in(var, style), players(style)
+    out = []
+    for track in tracks:
+        _, family, take = track.split("/")
+        player = who(family, int(take))
+        if player and "%s/%s" % (family, take) not in admitted:
+            out.append((track, player))
+    return out
+
+
 def clean(var: Path, style: str, tracks: list[str]) -> tuple[list[tuple[str, str]], list[str]]:
     """The tracks (style/family/take) first written after the gate began and not let in, with when; and the tracks with no sheet."""
     admitted = let_in(var, style)
@@ -99,7 +127,10 @@ def main(argv: list[str] | None = None) -> int:
         print("   %s: first written after %s and not let in: %d%s; with no sheet (older than the sheets): %d" % (
             "CLEAN" if not late else "NOT CLEAN", GATE_BEGAN, len(late), (" — " + ", ".join("%s (%s)" % each for each in late[:8])) if late else "",
             len(sheetless)))
-        faults += missing + len(late)
+        strangers = without_word(var, style, found["tracks"])
+        print("   %s: a band's, a company's or an act's and not let in on Sky's word: %d%s" % (
+            "CLEAN" if not strangers else "NOT CLEAN", len(strangers), (" — " + ", ".join("%s (%s)" % each for each in strangers[:8])) if strangers else ""))
+        faults += missing + len(late) + len(strangers)
     return 1 if faults else 0
 
 

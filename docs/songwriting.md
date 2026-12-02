@@ -3183,6 +3183,12 @@ that morning, none of them judged. So:
    ending in a close) and clean (no song whose sheet was first written after the gate began, 2026-11-24T20:00, that `admitted.txt` does not let in; a revision of an older
    song is dated by its first draft), and ends with 1 if not. House's bucket is not clean until it is built again: its 94 songs written after the gate began came in before it
    (on 29 November, waiting for the listener's word to rebuild House).
+   And no song a band, a company or an act plays is in a bucket unless `admitted.txt` lets it in on the listener's word, whenever it was
+   written (2 December: eighteen Knight Rock band songs from 24 November, before the gate, were still in the player, fifteen never passed
+   by the judges, after "some of the new knight rock bands sound like real shit"; they rest under `bands-1202`). Over every staged take,
+   the house's own Knight players pass 81 in 100; garage, chop, baroque, cellos and jug 80 to 100; tweed 67 and saloon 60; twang 44,
+   cathedral and lounge 33, shanty 25, hammond 20, grit 14, doom 12, and stoner, bones, brawl, skald and drumline none
+   (`var/passes/bands-1202.txt`). House's acts are not clean either: 210 of its 320 songs in the player, one let in by word.
 
 The library's windows are few still (five Knight Rock songs, six Warcraft, none of House's: `gate.py library` says "THIN"): two windows of twenty-four liked songs in each style are owed, the most
 played first (`gate.py pick <style>`), under the label `library`, before a song is read by its windows. Its whole takes are many: 130, 62 and 69.

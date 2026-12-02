@@ -82,3 +82,26 @@ def test_a_style_with_no_bucket_is_said_and_a_word_that_is_no_style_refused(tmp_
         assert stop.code == 2
     else:
         raise AssertionError("a word that is no style was taken")
+
+
+def test_a_bands_song_is_in_a_bucket_only_on_skys_word_whenever_it_was_written(tmp_path, capsys):
+    """(2026-12-02: eighteen Knight Rock band songs from 24 November, before the gate, were still in the player without Sky's word.)"""
+    tool = _tool()
+    from freerock.studio import build, orchestra
+    plan = {fam.name: fam for fam, _ in build.plan() if fam.character.style == "knight"}
+    assert orchestra.band_of(plan["anywhere-pit-fighters-1"], 1) == "chop" and orchestra.band_of(plan["anywhere-banner-war-4"], 1) == "tweed"
+    assert orchestra.band_of(plan["anywhere-road-camp-1"], 1) == ""                                          # the house's own players
+    story = ["open", "close"]
+    _bucket(tmp_path, "knight", {"knight/anywhere-pit-fighters-1/1": story, "knight/anywhere-banner-war-4/1": story,
+                                 "knight/anywhere-road-camp-1/1": story})
+    for track in ("knight/anywhere-pit-fighters-1/1", "knight/anywhere-banner-war-4/1", "knight/anywhere-road-camp-1/1"):
+        _sheet(tmp_path, track, "2026-11-24T19:00:00")                                                       # all three before the gate
+    (tmp_path / "studio" / "knight" / "admitted.txt").write_text("anywhere-banner-war-4/1 [audit-1126]\n", encoding="utf-8")
+    assert tool.main(["knight", "--var", str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    assert "CLEAN: first written after 2026-11-24T20:00 and not let in: 0" in out
+    assert "NOT CLEAN: a band's, a company's or an act's and not let in on Sky's word: 1 — knight/anywhere-pit-fighters-1/1 (chop)" in out
+    (tmp_path / "studio" / "knight" / "admitted.txt").write_text("anywhere-banner-war-4/1 [audit-1126]\nanywhere-pit-fighters-1/1 [sky-1202]\n",
+                                                                  encoding="utf-8")
+    assert tool.main(["knight", "--var", str(tmp_path)]) == 0
+    assert "CLEAN: a band's, a company's or an act's and not let in on Sky's word: 0" in capsys.readouterr().out
