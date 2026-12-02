@@ -3,6 +3,64 @@
 Newest first. Words in quotation marks are what was said while listening or playing, as typed or
 dictated, where it drove the change.
 
+## 2026-12-02: a band's song only on the listener's word
+
+- **"some of the new knight rock bands sound like real shit do some more checks and balances"**: eighteen Knight Rock band songs had come
+  into the player on 24 November, before there was a gate, and never on the listener's word; fifteen of them had never passed the judges
+  (five under the bar, ten never read). They rest (`tools/rest.py these --tag bands-1202`), and `tools/standing.py`, run after every build,
+  now says a bucket is not clean when a song that a band, a company or an act plays is in it without being let in, whenever it was written.
+  The ten band songs let in on 26 November stay.
+- Each band's record, over every take it has staged: the house's own Knight Rock players pass 81 in 100; garage, chop, baroque, cellos
+  and jug 80 to 100; tweed 67 and saloon 60; twang 44, cathedral and lounge 33, shanty 25, hammond 20, grit 14, doom 12, and stoner, bones,
+  brawl, skald and drumline none so far.
+- **The rhythm's ringing bells, measured and kept.** Crowded summits in Warcraft's walking songs went with held songs, and so did the
+  rhythm section's bells at them (27 in 100 passed against 84). Six held songs had their bells taken out and all six rose, +0.14 on
+  SongEval's mean on average, two of them over the bar; but inside the characters that use the bells, the takes with them pass as often
+  as those with another instrument on the figure. What reads low is those heavy characters, so the writer keeps the bells.
+
+## 2026-12-01: a slow trombone tune on the violins, and no new song over an old one
+
+- A slow Warcraft tune that the trombone carries with nothing over G4 is written on the violins, as the horns' is: three such songs
+  given to the violins all rose (+0.30, +0.21 and +0.15 on SongEval's mean), all over the bar.
+- A take with recordings and no sheet (every take made before 18 November) counts as there: the night's lane had performed a new first
+  draft over one such song in the player. `build.stage` refuses to, and `tools/next_takes.py` never offers one.
+- `tools/next_takes.py --paper` reads a lane's list as it is written.
+
+## 2026-11-29: the violins on a slow horn tune, and the loop's tools in the repository
+
+- A slow Warcraft song whose tune the horns carry, with no voice over G4, has it on the violins as it is first written
+  (`orchestra.lift_low_tune`). Over every song read, such slow songs had passed 13 of 27 against 129 of 179; five given to the
+  violins all rose, +0.19 to +0.41 on SongEval's mean.
+- Tried the same day and turned down: a slow cello tune on the violins (+0.01 to +0.10), slow-bowed violins' tunes given to the violins
+  (+0.04 on average), a slow song's busy bass thinned (+0.01), a tune's repeats played plainly (no change).
+- `tools/revise.py` (a revision staged beside the take of before, `--swap <voice> <instrument>`, `--back`), `tools/revisions.py` (a
+  revision held to its take of before, kept only when both scores rise a tenth), `tools/next_takes.py` (the night's further takes, on
+  paper first) and `tools/standing.py` (every bucket whole and clean after a build), each with tests.
+- A reading is dated by when its recordings were read, so a take put back is never stood for by a reading of the one before it.
+
+## 2026-11-28: who sings the tune
+
+- The first theme is sung by a lead that sings over the band (G4 or higher), the low lead doubling it in its own register: six held
+  songs whose tune a trombone, horns or a cello had carried low were given so, and all six rose, +0.22 on SongEval's mean on average.
+- In Knight Rock the mandolin does not sing a theme where another can (its tunes had passed 1 of 8, the fiddle's 18 of 20), and a slow
+  song's whistle gives its tune to the fiddle (seven of seven rose, +0.15 to +0.40).
+- `tools/study.py` hears a tune come back by its shape, at any pitch and on any voice.
+
+## 2026-11-26 and 27: the gate
+
+- **"most of the music we heard last night sucked, the new bands a lot of time just sound random, it got worse not better"**: an audit
+  found four causes. Themes were told another way each time they came back; a third of the new songs were in 5/4 and 7/8; every night's
+  new songs went into the player unjudged; and liked songs had been revised in place.
+- **Nothing new is in the player until it has been held to the liked library** (`tools/gate.py`). Every take the player does not have
+  rests (`tools/rest.py`); SongEval reads it whole, and it comes back only when its mean and its memorability both reach the lower
+  quartile of the liked songs' own readings in its style. A song by a band, a company or an act that passes waits on the gate's page
+  (`tools/gate_page.py`, band by band, each with its record) for the listener's word.
+- A theme comes back as it was first told, and Knight Rock written again goes to four: of the 34 rewrites, those moved to 4/4 passed
+  18 of 28, those written again in their own metre 1 of 6.
+- On the same notes, sixteen of twenty bands and all thirteen companies read level with the house players or over them: what read low
+  was what had been written for them.
+- A company's tenor line had been written into the bass channel; the chair the bass line is written for now decides where the low end sits.
+
 ## 2026-11-26: the fourteenth round, and a drummer who turns every eight bars
 
 - **The fourteenth round's twenty characters**: Knight Rock's ten by bands that had five dark songs or fewer, each a moment or a walk it had none for, in a metre it had not, led by what no dark band

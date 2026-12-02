@@ -409,6 +409,29 @@ A change is kept only when the score it aims at rises and none of the others fal
 noise, and the owner's ear has the last word. None of the three was made for long instrumental game
 music, so the scores point the way rather than set the goal.
 
+## The gate
+
+Since 26 November nothing new is in the player until the judges have held it to the music that was
+liked ("most of the music we heard last night sucked, the new bands a lot of time just sound random").
+Every staged take the player does not have rests (`tools/rest.py new`, run before every build).
+SongEval reads it whole (`tools/gate.py read`), and `tools/gate.py check` passes it only when both its
+mean and its memorability reach the lower quartile of the liked songs' own readings in its style: as of
+December, Knight Rock 3.08 and 3.01, Warcraft 2.71 and 2.65, House 2.82 and 2.77. What passes comes back
+(`tools/rest.py back`) and the style's bucket is built again beside the one that plays.
+
+A song that one of the bands, companies or acts plays, rather than the house's own players, never comes
+in on the judges' word alone. It waits on the gate's page (`tools/gate_page.py`, `var/listen/gate.html`),
+band by band with each band's record, until the listener says. After every build `tools/standing.py`
+checks that each bucket is whole and that nothing is in it the gate did not let in, a band's song
+without the listener's word included.
+
+A song that was liked is changed only beside itself. A revision of its sheet (`tools/revise.py`, with a
+recipe or `--swap <voice> <instrument>`) is performed while the take of before is kept, read beside it
+(`tools/revisions.py`), and kept only when both scores rise by a tenth; otherwise `revise.py --back`
+puts the old take back. What a night makes next is chosen on paper first (`tools/next_takes.py`), and
+`tools/cycle.py` keeps the standing round: new songs where a style has fewest, and ten old ones tested
+in every style.
+
 ## Commands
 
 **In the game:**
