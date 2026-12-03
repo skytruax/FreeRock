@@ -3,6 +3,14 @@
 Newest first. Words in quotation marks are what was said while listening or playing, as typed or
 dictated, where it drove the change.
 
+## 2026-12-03: the fiddle takes its turn
+
+- **"make better music, figure out how"**: set against the judges' readings of 739 songs, the house's own songs were sound, and what
+  the judges cannot hear was plain: 99 of the house's 189 judged Knight Rock songs shared one lead section, the lead guitar's tune with
+  its twin, its solo and the organ ("all the knight rock songs sound like the same song"). Four held guitar-led songs given to a fiddle
+  read no worse and one clearly better (+0.17), so every other take of a guitar-led family now has its tune on the fiddle as it is first
+  written, the guitar keeping the riff and the solo: a family's takes, the songs most alike, alternate their singer.
+
 ## 2026-12-02: a band's song only on the listener's word
 
 - **"some of the new knight rock bands sound like real shit do some more checks and balances"**: eighteen Knight Rock band songs had come

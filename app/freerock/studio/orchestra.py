@@ -4627,6 +4627,31 @@ def lift_low_tune(sheet, fam: "Family", take: int) -> str:
     if sung[tag].instrument not in LOW_SLOW_FROM.get(sheet.style, ()) or folded(sung[tag].notes, player)[2] > FOLD_SHARE * len(sung[tag].notes):
         return ""
     return give_tune(sheet, tag, player)
+# (2026-12-03, the fiddle demo `revise-1203`, after "make better music, figure out how".) 99 of the house's 189 judged Knight Rock songs
+# share one lead section: the lead guitar's tune, its twin, its solo, the organ and the organ under — "all the knight rock songs sound like
+# the same song" (11-23), measured. Four held guitar-led songs had their tune given to a fiddle (`give_tune`, its twin and its solo left the
+# guitar's), and none fell: Warlord Fury +0.17/+0.12 (kept, over the bar), Poisoned Throne +0.09, Northern Wall +0.02, Dark Lane Patrol
+# -0.03 on SongEval's mean, +0.06/+0.07 on average; over every judged song the fiddle-led pass as often as the guitar-led (79 and 81 in 100)
+# and are a little more memorable (3.28 against 3.16). So every other take of a guitar-led family of the house's own has its tune on the
+# fiddle as it is first written (`fiddle_turn`, build.write): a family's takes, the songs most alike, alternate their singer, and the
+# guitar keeps the riff and the solo. A band plays its own.
+GUITAR_TURN = {"knight": ("lead guitar", "fiddle")}
+
+
+def fiddle_turn(sheet, fam: "Family", take: int) -> str:
+    """Where a take of a family of the house's own Knight Rock has its tune, its busiest lead voice, on the lead guitar, every other take (the
+    even ones) has the tune given to the fiddle (GUITAR_TURN, `give_tune`): what was done, or "" where nothing is (another style, a band's take,
+    an odd take, a tune another instrument carries, a tune that will not fit)."""
+    turn = GUITAR_TURN.get(sheet.style) if BRIGHT_TUNE else None
+    if turn is None or take % 2 or band_of(fam, take):
+        return ""
+    sung = {name: voice for name, voice in sheet.parts.get("lead", {}).items() if voice.notes and not name.endswith(" at the moments")}
+    if not sung:
+        return ""
+    tag = max(sung, key=lambda name: len(sung[name].notes))
+    if sung[tag].instrument != turn[0] or folded(sung[tag].notes, turn[1])[2] > FOLD_SHARE * len(sung[tag].notes):
+        return ""
+    return give_tune(sheet, tag, turn[1])
 # (2026-11-28, noon: the day's swaps `revise-1128b`, docs/songwriting.md "Who carries the tune".) In Knight Rock a tune on the mandolin reads
 # low however high it sits: over every song the judges have read the mandolin's pass 1 of 11, from a middle of C4 to B5, where the fiddle's
 # pass 18 of 20; and inside a song, given to the fiddle at its own pitch, Soot Toll's rose +0.19 on SongEval's mean and +0.20 on its

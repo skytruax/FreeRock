@@ -621,8 +621,11 @@ def write(fam: Family, take: int) -> Sheet:
                   parts=written.voices, about=about)
     # A slow song of the orchestra's own with no lead voice over G4 has its tune given to the violins (orchestra.lift_low_tune).
     lifted = orchestra.lift_low_tune(sheet, fam, take)
-    sheet.revised("the first draft", "written by the studio's writer as %s (%s), and stacked on by its desk%s" % (
-        character.name, fam.metre, "; %s (orchestra.LOW_SLOW_SINGER)" % lifted if lifted else ""), by="the writer")
+    # Every other take of a guitar-led Knight Rock family of the house's own has its tune on the fiddle (orchestra.fiddle_turn).
+    turned = orchestra.fiddle_turn(sheet, fam, take)
+    sheet.revised("the first draft", "written by the studio's writer as %s (%s), and stacked on by its desk%s%s" % (
+        character.name, fam.metre, "; %s (orchestra.LOW_SLOW_SINGER)" % lifted if lifted else "",
+        "; %s (orchestra.GUITAR_TURN)" % turned if turned else ""), by="the writer")
     return sheet
 
 

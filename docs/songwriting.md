@@ -1020,6 +1020,18 @@ rose +0.30/+0.23 on the 28th, and the two staged songs the writer's rule would r
 +0.21/+0.24 to 3.13 and Pig-Iron Ward +0.15/+0.15 to 3.01 (`revise-1201`), three of three, all over the bar. Of 707 staged Warcraft
 takes only 11 carry their tune on the trombone, and Catacomb Vault's, under a full choir centred over G4, is not the case.
 
+*A guitar-led Knight Rock song's tune on the fiddle, every other take* (`orchestra.GUITAR_TURN`, 3 December). Asked to "make better
+music, figure out how", the loop set what the writer did beside how the judges read every song (739): by the judges the house's own
+songs were sound (Knight 81 in 100 passed, Warcraft 83), and what they cannot hear was plain on paper — 99 of the house's 189 judged
+Knight songs shared ONE lead section, the lead guitar's tune with its twin, its solo, the organ and the organ under: "all the knight
+rock songs sound like the same song" (23 November), measured. The fiddle-led songs had passed as often (79 in 100 against the guitar's
+81) and read a little more memorable (3.28 against 3.16). Four held guitar-led songs had the tune given to a fiddle, the twin and the
+solo left the guitar's (`revise-1203`): none fell — Warlord Fury +0.17/+0.12 (kept, over the bar), Poisoned Throne +0.09/+0.09,
+Northern Wall +0.02/+0.06, Dark Lane Patrol -0.03/+0.02 — +0.06/+0.07 on average. So every other take of a guitar-led family of the
+house's own has its tune on the fiddle as it is first written (`fiddle_turn`, in `build.write`): a family's own takes, the songs most
+alike, alternate their singer, and the guitar keeps the riff and the solo. It reaches 84 of the families' second takes and 81 of their
+fourth. A band plays its own.
+
 **Registers.** Each instrument has a range and a home (`orchestra.INSTRUMENTS`): flute 60–96 round
 79, violins 55–96 round 74, celli 36–72 round 50, basses 28–52 round 38, horns 41–74 round 58,
 trumpet 55–82 round 70, tuba 28–55 round 40. `Take.sing` places a line round the home and moves it
