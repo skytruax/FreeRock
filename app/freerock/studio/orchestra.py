@@ -3018,8 +3018,77 @@ def borrowed(fam: "Family") -> bool:
     return first.band and not first.sounds
 
 
+# How a line written for one instrument is played by another of another range (`given`, `borrow`). (2026-12-04, the audit: "the new arrangements feel
+# random and unmusical". Each note outside the new instrument's range went an octave into it by itself, so the notes beside it in the same phrase
+# stayed where they were: a tune written B-flat 5, C6, D6 was played B-flat 5, C6, D5. Counted on take 1 of every second planned family a band or a
+# company plays, 471 takes: notes side by side moved by different octaves in three steps in a hundred or more of the tune or of the bass in 101 of
+# the companies' 221 takes and 23 of the bands' 250; 102,280 such steps inside a phrase, in 1,192 of the 4,962 voices given to another instrument.)
+# A line is moved as a player moves one: whole, by octaves; where it does not fit whole, phrase by phrase; and a phrase is broken only where it is
+# wider than the instrument, in as few places as it can be (`fitted`).
+PHRASE_REST = 0.9          # beats of silence that end a phrase: a beat's rest, less the few hundredths a player is early or late
+
+
+def fitted(notes: list["Note"], inst: Instrument) -> list[int]:
+    """Each note's pitch on an instrument of another range than the one the line was written for, the line moved by whole octaves and never a
+    note by itself where that can be helped. As written, where every note is in the instrument's range. Else the whole line by the octaves that
+    leave the fewest notes outside it (of two that leave as few, the nearer to where it was written, then the one whose middle is nearer the
+    instrument's home). A phrase (the notes between rests of PHRASE_REST) that still has a note outside is moved whole by octaves of its own,
+    the nearest to the line's that hold it; and a phrase wider than the instrument is broken in as few places as it can be, where the line
+    itself leaps, the notes between two breaks together (`_unbroken`)."""
+    pitches = [note.pitch for note in notes]
+    if all(inst.low <= pitch <= inst.high for pitch in pitches):
+        return pitches
+    middle = statistics.median(pitches)
+    # (Under the first of these octaves every note is below the instrument, over the last every note above it.)
+    octaves = range(-((max(pitches) - inst.low) // 12), (inst.high - min(pitches)) // 12 + 1) or range(1)
+    line = min(octaves, key=lambda by: (sum(1 for pitch in pitches if not inst.low <= pitch + 12 * by <= inst.high), abs(by),
+                                        abs(middle + 12 * by - inst.home), by))
+    out = [pitch + 12 * line for pitch in pitches]
+    order = sorted(range(len(notes)), key=lambda index: (notes[index].start, pitches[index]))
+    phrases, sounds_to = [], None
+    for index in order:
+        if sounds_to is None or notes[index].start - sounds_to >= PHRASE_REST:
+            phrases.append([])
+        phrases[-1].append(index)
+        sounds_to = max(sounds_to or 0.0, notes[index].start + notes[index].length)
+    for phrase in phrases:
+        if all(inst.low <= out[index] <= inst.high for index in phrase):
+            continue
+        for index, by in zip(phrase, _unbroken([pitches[index] for index in phrase], inst, line)):
+            out[index] = pitches[index] + 12 * by
+    return out
+
+
+def _unbroken(pitches: list[int], inst: Instrument, line: int) -> list[int]:
+    """The octaves each note of a phrase is moved by onto an instrument (`fitted`), in order: every note in its range, the octave changing
+    between two notes as seldom as it can (not at all where the phrase fits whole); of the ways to do that, the one whose breaks widen the
+    line's own leaps the least (a break falls where the line itself leaps, where the octave turns a fifth up into a fourth down, and not in
+    a run of steps, where it turns a second into a seventh); and of those the one with the fewest notes away from the line's octave. (A
+    note an instrument of less than an octave has no place for goes to the first octave over its lowest.)"""
+    # For each octave the last note may be moved by: the breaks so far, the semitones they widen the line's leaps by, the notes away.
+    best: dict[int, tuple[int, int, int]] = {}
+    came: list[dict[int, int]] = []
+    last = 0
+    for pitch in pitches:
+        first = -((pitch - inst.low) // 12)                        # the lowest octave that holds it
+        step, back = {}, {}
+        for by in range(first, max((inst.high - pitch) // 12, first) + 1):
+            breaks, wider, away, before = min((cost[0] + (was != by), cost[1] + max(abs(pitch + 12 * by - last - 12 * was) - abs(pitch - last), 0),
+                                               cost[2], was) for was, cost in best.items()) if best else (0, 0, 0, by)
+            step[by], back[by] = (breaks, wider, away + abs(by - line)), before
+        best, last = step, pitch
+        came.append(back)
+    by = min(best, key=lambda each: (best[each], abs(each - line), each))
+    moved = []
+    for back in reversed(came):
+        moved.append(by)
+        by = back[by]
+    return moved[::-1]
+
+
 def borrow(band: str, channel: str, voice: "Voice", place: int = 0) -> None:
-    """A borrowed song's strummed and sung parts given to the band's own (STRUMS, SINGS), `place` turning them from song to song."""
+    """A borrowed song's strummed and sung parts given to the band's own (STRUMS, SINGS), `place` turning them from song to song; a line
+    past the new instrument's range is moved into it whole, by octaves (`fitted`)."""
     if channel == "rhythm" and voice.instrument in STRUMMED:
         voice.instrument = STRUMS[band][(STRUMMED.index(voice.instrument) + place) % len(STRUMS[band])]
     elif channel == "lead" and voice.instrument in SUNG:
@@ -3027,11 +3096,9 @@ def borrow(band: str, channel: str, voice: "Voice", place: int = 0) -> None:
     else:
         return
     inst = INSTRUMENTS.get(voice.instrument)
-    for note in voice.notes if inst else ():
-        while note.pitch > inst.high:
-            note.pitch -= 12
-        while note.pitch < inst.low:
-            note.pitch += 12
+    if inst is not None:
+        for note, pitch in zip(voice.notes, fitted(voice.notes, inst)):
+            note.pitch = pitch
 
 
 # Warcraft's companies (2026-11-24: "make sure were using unique bands on all genres"): who plays a song of its, as a band does a rock song. The orchestra of every
@@ -3179,8 +3246,8 @@ def held(voice: "Voice") -> None:
 
 
 def given(band: str, voice: "Voice") -> None:
-    """Gives a voice to what plays it in a band (`sounded`), a note past that instrument's range an octave or more into it (the writer wrote for the
-    instrument it names: an organ's top chord is out of the horns' reach)."""
+    """Gives a voice to what plays it in a band (`sounded`), a line past that instrument's range moved into it by octaves, whole where it can be
+    (`fitted`; the writer wrote for the instrument it names: an organ's top chord is out of the horns' reach)."""
     played = sounded(band, voice.instrument)
     if played == voice.instrument:
         return
@@ -3190,11 +3257,8 @@ def given(band: str, voice: "Voice") -> None:
     inst = INSTRUMENTS.get(played)
     if inst is None or voice.drums:
         return
-    for note in voice.notes:
-        while note.pitch > inst.high:
-            note.pitch -= 12
-        while note.pitch < inst.low:
-            note.pitch += 12
+    for note, pitch in zip(voice.notes, fitted(voice.notes, inst)):
+        note.pitch = pitch
 
 
 # A low character's singers are brought down an octave where the middle of their notes is here or over it (A4).
@@ -6409,7 +6473,13 @@ class Take:
         break's last bar a run up the blues scale into the band's entry. It sits up the neck, to be heard alone."""
         own = random.Random(self.fam.seed * 7919 + self.take * 104729 + 43)
         riff = BASS_RIFFS[own.randrange(len(BASS_RIFFS))]
-        scale = self.beats / 4.0
+        # (2026-12-04, the audit. The riffs are written in four, and in every other metre the bar was stretched over them, `self.beats / 4.0`:
+        # in three the riff's eighths fell every 0.375 of a beat, four notes to three of the drummer's hat, through the whole break. A bar of
+        # three now plays what it holds as it is written: the riff's first three beats, the octave's first six eighths, and a run of six
+        # notes at the most (a shorter run is spread through the bar, as it is in four). Six-eight, five and seven are stretched as before:
+        # their bars are not plain beats of the riff's, and a riff for them is one to write.)
+        three = self.fam.metre == "3/4"
+        scale = 1.0 if three else self.beats / 4.0
         loud = self.hard(max(level, 0.75), 1.0)
         start, length = self.break_span(part, bars) or (0, 8 if bars >= 24 else 4)
         at = bar - start                                                 # the bar of the break
@@ -6418,19 +6488,20 @@ class Take:
             nxt = chords[min(bar + 1, len(chords) - 1)]
             goal = key.pitch(nxt.root, base + 7)
             steps = sorted({key.tonic + 12 * octave + interval for octave in range(1, 6) for interval in BLUES})
-            run = [note for note in steps if base <= note < goal][-8:] or [base]
+            run = [note for note in steps if base <= note < goal][-(6 if three else 8):] or [base]
             fast = self.beats / max(len(run), 1)
             for each, note in enumerate(run):
                 low(bar_at + each * fast, fast * 0.85, note, loud * (0.85 + 0.15 * each / max(len(run) - 1, 1)))
             return
         if at % 4 == 2:
-            for each, interval in enumerate((0, 12, 0, 10, 0, 7, 0, 3)):
+            for each, interval in enumerate((0, 12, 0, 10, 0, 7, 0, 3)[:6 if three else 8]):
                 low(bar_at + each * 0.5 * scale, 0.45 * scale, base + interval, loud * (1.0 if each % 2 == 0 else 0.85))
             return
-        for index, (on, beats_long, interval) in enumerate(riff):
-            if at % 4 == 1 and index == len(riff) - 1:
+        played = [note for note in riff if note[0] * scale < self.beats - 1e-6]          # (all of it, but in three)
+        for index, (on, beats_long, interval) in enumerate(played):
+            if at % 4 == 1 and index == len(played) - 1:
                 interval = 12                                            # the second time: the leap to the octave
-            low(bar_at + on * scale, beats_long * scale * 0.9, base + interval, loud * (1.0 if on == 0 else 0.88))
+            low(bar_at + on * scale, min(beats_long * scale, self.beats - on * scale) * 0.9, base + interval, loud * (1.0 if on == 0 else 0.88))
 
     def lay_out(self) -> None:
         """The texture stops with the band in a light band's stop-time (`stop_time`): its notes struck after a stop's first beat
@@ -6756,7 +6827,14 @@ class Take:
                         if along >= 0.5:
                             keeping.append(("clack", "back", 0.45))
                         lay(keeping, bar, bar_at, level, 0.6, chord, key)
-                else:
+                elif part == "close":
+                    # (2026-12-04, the audit. This was an `else`, written for the close. Since 2026-11-17, when the themes' phrasing began
+                    # a chain of its own above it, the opening fell into it as well and had the close's drums: the theme's groove on the
+                    # even bars of its first half, and the close's soft stroke on its second-last bar. Counted on take 1 of every sixth
+                    # planned family, 278 openings: 2,553 strokes of that groove in the orchestra's 141, which has no drum written for
+                    # its opening; 2,879 in 84 bands' that open on one guitar or on the bass, before the sticks count the band in; and
+                    # where the drummer or a fight opens, the groove written a second time on those bars, 1,412 strokes at the moment
+                    # of another on the same drum. An opening has the drums written for it above, and nothing from here.)
                     end = self.ending(part, bars, bar)
                     if end == "drive":
                         lay(self.cymbal(main["theme"], bar), bar, bar_at, max(level, 0.6), 0.9, chord, key)
