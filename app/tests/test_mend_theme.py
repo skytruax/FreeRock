@@ -1,6 +1,8 @@
 """The tunes as they are written since 2026-12-04, after the audit of the writer's tunes (take 1 of all 1,668 planned
-families): a note of a beat or longer is a note of its bar's chord; bars that share a rhythm share their moves; a second
-theme's notes begin where the beat has them; and what `varied` and `decorated` add begins on the metre's pulses.
+families): their notes keep the classical rule (a note longer than a beat, and every note on a strong beat, is a note of
+its bar's chord; a note of a beat or less on a weak beat may be off it only as a passing note or a neighbour; no note
+three times running); bars that share a rhythm share their moves; a second theme's notes begin where the beat has them;
+and what `varied` and `decorated` add begins on the metre's pulses.
 
 Every character's two themes are written here as a take writes them (Take.lead): the first theme, its variation from the
 same generator, the second theme told from the first, its variation."""
@@ -52,26 +54,83 @@ def _on(at: float, grid: float) -> bool:
     return abs(at / grid - round(at / grid)) < 1e-6
 
 
-# --- 1. long notes on the chord ---------------------------------------------------------------------------------------
-def test_a_note_of_a_beat_or_longer_is_a_note_of_its_bars_chord():
-    """(Before: 20% of them in first themes were not, 7,239 of 35,720, and 13% in second themes.)"""
-    long = off = 0
+# --- 1. the classical rule ---------------------------------------------------------------------------------------------
+def _strong(fam: orchestra.Family) -> list[float]:
+    """Where in a bar a group of the metre begins: its strong beats."""
+    return [sum(fam.group[:count]) for count in range(len(fam.group))]
+
+
+def _sung(each: dict, way: str) -> list[tuple[float, float, int, bool, bool]]:
+    """A theme's notes, each with whether it is on its bar's chord and whether it must be (longer than a beat, or on a
+    strong beat)."""
+    fam, out = each["fam"], []
+    for start, length, step, _ in each[way].notes:
+        bar = min(int(start / fam.beats + 1e-6), fam.period - 1)
+        bound = length > 1.0 + 1e-9 or any(abs(start - bar * fam.beats - at) < 1e-6 for at in _strong(fam))
+        out.append((start, length, step, step % 7 in {tone % 7 for tone in each["chords"][way][bar].steps}, bound))
+    return out
+
+
+def test_a_note_longer_than_a_beat_or_on_a_strong_beat_is_a_note_of_its_bars_chord():
+    """(Before the first mend: 20% of the notes of a beat or longer in first themes were off the chord, 7,239 of 35,720,
+    and 13% in second themes. After it every note of a beat or longer was on, but 1,736 of the 16,216 notes on the strong
+    beats of first themes were not, over take 1 of every second planned family.)"""
+    bound = off = 0
     for each in _tunes():
-        fam = each["fam"]
         for way in ("first", "second"):
-            for bar, notes in enumerate(_bars(each[way], fam)):
-                chord = {step % 7 for step in each["chords"][way][bar].steps}
-                for _, length, step in notes:
-                    if length >= 1.0:
-                        long += 1
-                        off += step % 7 not in chord
-    assert long > 10000 and off == 0, "%d of %d notes of a beat or longer are off their bar's chord" % (off, long)
+            for start, length, step, on, must in _sung(each, way):
+                bound += must
+                off += must and not on
+    assert bound > 10000 and off == 0, "%d of %d notes longer than a beat or on a strong beat are off their bar's chord" % (off, bound)
+
+
+def test_a_note_off_the_chord_is_a_passing_note_or_a_neighbour():
+    """A step between two notes of the chord going one way, or a step away and straight back, of a beat or less on a
+    weak beat. (Over take 1 of every second planned family 3,997 notes off the chord in first themes were neither, 5,723
+    in second themes, before the second mend of 2026-12-04.)"""
+    passing = neighbour = 0
+    for each in _tunes():
+        for way in ("first", "second"):
+            notes = _sung(each, way)
+            for index, (start, length, step, on, must) in enumerate(notes):
+                if on:
+                    continue
+                assert not must and 0 < index < len(notes) - 1, "%s, %s theme: a note off the chord at %g" % (each["fam"].character.name, way, start)
+                before, after = notes[index - 1], notes[index + 1]
+                assert before[3] and after[3] and abs(step - before[2]) == 1 and after[2] in (before[2], 2 * step - before[2]), \
+                    "%s, %s theme: %d at %g, between %d and %d" % (each["fam"].character.name, way, step, start, before[2], after[2])
+                passing += after[2] != before[2]
+                neighbour += after[2] == before[2]
+    assert passing > 1000 and neighbour > 1000
+
+
+def test_a_slow_tune_in_quarters_steps_through_its_weak_beats():
+    """A note of a beat on a weak beat may pass or turn (after the first mend none did, in 4,479 of them here, and a slow
+    tune could only leap between the notes of its chord or say one again: a bugle call; 43% do now). First themes: steps
+    54% of their moves, the same note twice running 7.0%; 50.8% and 9.4% after the first mend. (Before it, 63.2% and
+    11.8%: its steps were the last notes of bars forced beside the next bar's first whatever the chord, so the floor
+    for steps is below that value, the ceiling for the same note twice is not.)"""
+    beat = passing = moves = steps = twice = 0
+    for each in _tunes():
+        for way in ("first", "second"):
+            for start, length, step, on, must in _sung(each, way):
+                if abs(length - 1.0) < 1e-9 and not must:
+                    beat += 1
+                    passing += not on
+        line = [step for _, _, step, _ in each["first"].notes]
+        moves += len(line) - 1
+        steps += sum(1 for a, b in zip(line, line[1:]) if abs(b - a) == 1)
+        twice += sum(1 for a, b in zip(line, line[1:]) if a == b)
+    assert beat > 3000 and passing >= 0.35 * beat, "%d of %d notes of a beat on a weak beat pass or turn" % (passing, beat)
+    assert steps >= 0.50 * moves and twice <= 0.085 * moves, "first themes: %d steps and %d notes said again in %d moves" % (steps, twice, moves)
 
 
 def test_a_bar_still_leads_into_the_next_and_no_note_comes_three_times_running():
     """What the mend was not to lose, and so true before it as well: in a bar of three notes or more a short last note
     leads into the next bar by step (now and then by a third, where the motif keeps its move), and no note comes three
-    times running."""
+    times running. (A short last note off the chord must be a passing note or a neighbour since the classical rule, and
+    where it cannot be one it sits on the chord: 53% of them lead in by step here, 92% after the first mend, 99% before
+    it, when every such note was forced beside the next bar's first whatever the chord. This floor is below that value.)"""
     short = stepwise = 0
     for each in _tunes():
         fam = each["fam"]
@@ -83,14 +142,16 @@ def test_a_bar_still_leads_into_the_next_and_no_note_comes_three_times_running()
                 if len(notes) >= 3 and notes[-1][1] < 1.0 and bars[bar + 1] and bar % 8 != 7:
                     short += 1
                     stepwise += abs(bars[bar + 1][0][2] - notes[-1][2]) == 1
-    assert short > 1000 and stepwise >= 0.8 * short, "%d of %d short last notes lead in by step" % (stepwise, short)
+    assert short > 1000 and stepwise >= 0.45 * short, "%d of %d short last notes lead in by step" % (stepwise, short)
 
 
 # --- 2. the motif ---------------------------------------------------------------------------------------------------
 def test_bars_that_share_a_rhythm_share_their_moves():
     """(Before: bar 3 had bar 1's moves in 23% of first themes and the same ups and downs in 46%; in second themes
-    30% and 61%. In this sample before: 21% and 45%, 28% and 61%; after: 48% and 70%, 52% and 83%.)"""
-    for way, exact_floor, contour_floor in (("first", 0.40, 0.65), ("second", 0.45, 0.78)):
+    30% and 61%. In this sample before: 21% and 45%, 28% and 61%; after the first mend 48% and 70%, 52% and 83%; under
+    the classical rule, which moves a note the motif steps to where the chord it is said over will not have it there,
+    38% and 69%, 31% and 79%. No floor is below its value before the mends.)"""
+    for way, exact_floor, contour_floor in (("first", 0.30, 0.60), ("second", 0.28, 0.70)):
         have = exact = contour = 0
         for each in _tunes():
             bars = _bars(each[way], each["fam"])

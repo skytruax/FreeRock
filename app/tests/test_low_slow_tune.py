@@ -71,15 +71,17 @@ def test_a_fast_song_a_companys_take_and_a_tune_with_a_voice_over_g4_keep_theirs
     # its tune is the violins'.)
     over = PLAN["mystic-twilight-forest-1"]
     assert _busiest(build.write(over, 1)).instrument == "horns"
-    hoarfrost = PLAN["frozen-hoarfrost-host-2"]
-    assert _busiest(build.write(hoarfrost, 1)).instrument == "violins"                                    # the orchestra's own take
+    # Standard-Bearer's Rest, whose tune the orchestra's own take gives the violins. (Until 2026-12-04 this was Rimebound Crown; since the
+    # tunes keep the classical rule its brass is centred at B4, over G4, and its tune stays the horns'.)
+    rest = PLAN["infernal-warband-halt-2"]
+    assert _busiest(build.write(rest, 1)).instrument == "violins"                                         # the orchestra's own take
     monkeypatch.setattr(orchestra, "LOW_SLOW_SINGER", {})
-    sheet = build.write(hoarfrost, 1)                                                                     # as it is written without it
+    sheet = build.write(rest, 1)                                                                          # as it is written without it
     monkeypatch.setattr(orchestra, "LOW_SLOW_SINGER", {"warcraft": "violins"})
     company = next(iter(orchestra.SETS))
     monkeypatch.setattr(orchestra, "band_of", lambda fam, take: company)                                 # a company's take: its own
     before = _notes(sheet)
-    assert orchestra.lift_low_tune(sheet, hoarfrost, 1) == "" and _notes(sheet) == before
+    assert orchestra.lift_low_tune(sheet, rest, 1) == "" and _notes(sheet) == before
 
 
 def test_the_move_refuses_a_voice_that_is_not_the_tune_and_one_that_will_not_fit():
