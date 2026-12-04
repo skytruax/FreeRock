@@ -3745,12 +3745,19 @@ def theme(rng: random.Random, fam: Family, chords: list[Chord], busy: float, way
         asked = spine_of(chords[:8], asking, False)
         halves = [(chords[:8], asking, asked), (chords[8:], homeward, spine_of(chords[8:], homeward, True, given=asked[:4]))]
 
-    def whole(rhythm: dict[str, list[float]], pitches, long: float | None) -> list[tuple[float, float, int, float]]:
-        """The tune, each half over the notes its bars begin on, and tidied."""
+    def whole(rhythm: dict[str, list[float]], pitches, mended: bool) -> list[tuple[float, float, int, float]]:
+        """The tune, each half over the notes its bars begin on, and tidied (as before 2026-12-04, where it is not `mended`)."""
         notes: list[tuple[float, float, int, float]] = []
         for index, (eight, heights, spine) in enumerate(halves):
             more = phrase(eight, heights, spine, rhythm, pitches)
-            if index and len(more) >= 2 and notes[-1][2] == more[0][2] == more[1][2]:
+            # (2026-12-04) So too where the bar before the held note is that note alone and the answer begins on it: three of
+            # a kind that all begin bars, of which the tidying moved the latest, the answer's first note, and the answer no
+            # longer began as the question did (one character's tunes in test_studio's sample once the tunes were mended;
+            # the rule before had the same hole). Where the note before the held one does not begin a bar, the tidying
+            # moves that one, as it did.
+            if index and ((len(more) >= 2 and notes[-1][2] == more[0][2] == more[1][2])
+                          or (mended and len(notes) >= 2 and notes[-2][2] == notes[-1][2] == more[0][2]
+                              and abs(notes[-2][0] / beats - round(notes[-2][0] / beats)) < 1e-6)):
                 # The question's held note is the note the answer begins on twice: three of a kind, and the tidying would move
                 # one inside the answer, which is to begin as the question did. The held note moves instead, to the nearest
                 # other note of its chord that is not the key note (a question does not end at home). (Found 2026-11-16.)
@@ -3759,15 +3766,15 @@ def theme(rng: random.Random, fam: Family, chords: list[Chord], busy: float, way
                 if others:
                     notes[-1] = (at, length, min(others, key=lambda tone: (abs(tone - step), tone)), weight)
             notes += [(at + index * 8 * beats, length, step, weight) for at, length, step, weight in more]
-        return _singable(notes, beats, chords, long=long)
+        return _singable(notes, beats, chords, long=1.0 if mended else None)
 
-    tune = Line(whole(cells, pitched, 1.0))
+    tune = Line(whole(cells, pitched, True))
     # The tune as the rule before 2026-12-04 wrote it, from the same draws: bars, shapes and first notes are drawn once
     # and laid out twice. Nothing plays it. `varied` takes from the take's draws what that tune took, so that everything
     # drawn after a tune (the second theme's bars and first notes, the lines under both) is drawn as it was.
     was = {"first": motifs(first, mended=False)[0], "second": second[:-2] + [second[-2] + second[-1]] if len(second) > 1 else second,
            "third": third, "end": [beats]}
-    tune.group, tune.before = group, whole(was, pitched_before, None)
+    tune.group, tune.before = group, whole(was, pitched_before, False)
     return tune
 
 

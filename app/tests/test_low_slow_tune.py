@@ -45,7 +45,10 @@ def test_a_slow_horn_tune_with_no_voice_over_g4_is_the_violins_and_nothing_else_
 
 def test_a_slow_trombone_tune_with_no_voice_over_g4_is_the_violins_too(monkeypatch):
     # (2026-12-01, the trombone demo: Pig-Iron Gate +0.30/+0.23, Rattlebone Road +0.21/+0.24, Pig-Iron Ward +0.15/+0.15 on the violins)
-    fam = PLAN["highland-smelter-ward-3"]                        # Pig-Iron Ward, 88 bpm: its trombone at C3 to A#4
+    # Pig-Iron Gate, 89 bpm: its trombone at B2 to G#4. (Until 2026-12-04 this was Pig-Iron Ward, the demo's third, the trombone at C3 to A#4
+    # and so the violins an octave up; since the tunes' long notes keep to the chord its trombone sits at A#2 to A#4, its middle half way
+    # between two octaves of the violins' home, and they take it two octaves up.)
+    fam = PLAN["highland-smelter-ward-2"]
     lifted = build.write(fam, 1)
     monkeypatch.setattr(orchestra, "LOW_SLOW_FROM", {"warcraft": ("horns",)})
     plain = build.write(fam, 1)
@@ -63,8 +66,11 @@ def test_a_fast_song_a_companys_take_and_a_tune_with_a_voice_over_g4_keep_theirs
     fast = next(fam for fam in PLAN.values() if fam.character.style == "warcraft" and fam.bpm > orchestra.LOW_SLOW_BPM
                 and _busiest(build.write(fam, 1)).instrument == "horns")
     assert _busiest(build.write(fast, 1)).instrument == "horns"
-    oath = PLAN["infernal-warband-halt-3"]                     # Blooded Oath: a bass flute centred at G#4 over its horns
-    assert _busiest(build.write(oath, 1)).instrument == "horns"
+    # Twilight Song, 89 bpm: a flute, a clarinet, the violins and a piccolo centred over G4 above its horns. (Until 2026-12-04 this was Blooded
+    # Oath, a bass flute centred at G#4 over its horns; since the tunes' long notes keep to the chord that bass flute is centred at C4, and
+    # its tune is the violins'.)
+    over = PLAN["mystic-twilight-forest-1"]
+    assert _busiest(build.write(over, 1)).instrument == "horns"
     hoarfrost = PLAN["frozen-hoarfrost-host-2"]
     assert _busiest(build.write(hoarfrost, 1)).instrument == "violins"                                    # the orchestra's own take
     monkeypatch.setattr(orchestra, "LOW_SLOW_SINGER", {})
