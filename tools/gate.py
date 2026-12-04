@@ -34,6 +34,11 @@ a lot of time just sound random"); the listener hears the ones that pass and say
 A reading counts for the take as it is staged: one made before the take was performed again (`performed_since`) is left out by `check`,
 and `read` has that take read again.
 
+Nothing to answer about is not an answer (2026-12-04, the audit: failures that looked like success). `read` with a tag nothing rests under,
+or of a style with no resting file, and `check` with a label nothing was read under (or nothing in that style, or nothing that stands),
+say so on standard error and end with NOTHING (2). Every song of a tag read already, and songs read of which none passed, end with 0 as
+they did: `read` then says "no song resting under [tag] is unread under <label>", and `check --passed` names no song.
+
 It reads the judges' log and changes nothing.
 """
 from __future__ import annotations
@@ -54,6 +59,7 @@ WAYS = ("whole", "windows")
 QUARTER = 0.25
 THIN = 20                      # a library read from fewer songs than this is said to be thin
 MINUTE = 60.0                  # a reading's time is kept to the minute (tools/judges.py, "at")
+NOTHING = 2                    # what `read` and `check` end with where there was nothing to read or to check: a wrong tag, an unknown label
 
 
 def rows_of(log: Path) -> list[dict]:
@@ -210,16 +216,27 @@ def let_in(var: Path, style: str) -> set[str]:
     return {line.split(" ", 1)[0] for line in listed.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")}
 
 
-def to_read(var: Path, rows: list[dict], label: str, style: str, tag: str) -> list[str]:
-    """The songs (family/take) resting under a tag in a style that have no whole reading under the label yet, in the list's order."""
+def resting(var: Path, style: str) -> list[tuple[str, str]]:
+    """The songs resting in a style, in the list's order: (family/take, the tag it rests under; "" for a line with none in brackets).
+    No songs where the style has no resting file."""
     listed = Path(var) / "studio" / style / "resting.txt"
-    names = []
+    out = []
     for line in listed.read_text(encoding="utf-8").splitlines() if listed.is_file() else ():
         name, _, said = line.partition(" ")
-        if line.strip() and not line.startswith("#") and said.startswith("[%s]" % tag):
-            names.append(name)
+        if line.strip() and not line.startswith("#"):
+            out.append((name, said[1:said.index("]")] if said.startswith("[") and "]" in said else ""))
+    return out
+
+
+def resting_under(var: Path, style: str, tag: str) -> list[str]:
+    """The songs (family/take) resting under a tag in a style, in the list's order."""
+    return [name for name, its_tag in resting(var, style) if its_tag == tag]
+
+
+def to_read(var: Path, rows: list[dict], label: str, style: str, tag: str) -> list[str]:
+    """The songs (family/take) resting under a tag in a style that have no whole reading under the label yet, in the list's order."""
     done = {take for (its_style, take) in songs(rows, (label,), "whole") if its_style == style}
-    return [name for name in names if name not in done]
+    return [name for name in resting_under(var, style, tag) if name not in done]
 
 
 def read(var: Path, label: str, style: str, names: list[str], threads: int = 2) -> int:
@@ -257,6 +274,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--log", default=str(VAR / "passes" / "judged3.jsonl"))
     args = parser.parse_args(argv)
     if args.what == "read":
+        # (2026-12-04: a tag nothing rests under is not a tag read through. It was answered in the same words and with the same 0, and
+        # the night's script took a wrong tag for "every song read". Said apart, on standard error, in words that script does not know.)
+        if not resting_under(VAR, args.style, args.tag):
+            listed = VAR / "studio" / args.style / "resting.txt"
+            tags = defaultdict(int)
+            for _, its_tag in resting(VAR, args.style):
+                tags[its_tag] += 1
+            there = "no songs rest in this style (%s %s)" % (listed, "lists none" if listed.is_file() else "is not there") if not tags else \
+                "songs rest there under %s" % ", ".join("[%s] %d" % (its_tag, tags[its_tag]) if its_tag else "no tag %d" % tags[its_tag] for its_tag in sorted(tags))
+            print("%s: nothing rests under [%s]: NOTHING READ; %s" % (args.style, args.tag, there), file=sys.stderr)
+            return NOTHING
         rows, again = standing(rows_of(Path(args.log)), args.label)
         again = [name for name in again if name.startswith(args.style + "/")]
         if again:
@@ -284,6 +312,16 @@ def main(argv: list[str] | None = None) -> int:
                     way, style, bar["score"], bar["memorability"], bar["middle"], bar["songs"], "  (THIN: under %d)" % THIN if bar["songs"] < THIN else ""))
         return 0
     found = check(rows, args.label, args.style)
+    if not found:
+        # (2026-12-04: a label nothing was read under is not a label under which no song passed. `check --passed` answered both with
+        # no name and 0.)
+        where = "%s%s" % (args.label, " in %s" % args.style if args.style else "")
+        if again:
+            print("nothing read under %s stands: %d read before they were performed again (gate.py read reads them again): %s" % (
+                where, len(again), ", ".join(again)), file=sys.stderr)
+        else:
+            print("nothing was read under %s (%s): NOTHING CHECKED" % (where, args.log), file=sys.stderr)
+        return NOTHING
     inside = {style: let_in(VAR, style) for style in {each["style"] for each in found}}
     for each in found:
         each["whose"] = whose(VAR, each["style"], each["take"])

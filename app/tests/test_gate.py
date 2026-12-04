@@ -196,3 +196,68 @@ def test_whose_a_song_is_its_sheet_says_and_the_morning_brings_back_only_the_hou
     told = capsys.readouterr().out
     assert "of those that pass: 1 let in already; 2 the house's own players' (the morning brings these back), 0 a band's, a company's or an act's" in told
     assert [line.split()[0] for line in told.splitlines() if "bone-mill-1/1" in line] == ["in"]
+
+
+def test_a_tag_nothing_rests_under_is_said_and_is_not_every_song_read(tmp_path, monkeypatch, capsys):
+    """(2026-12-04, the audit: `read` with a tag nothing rests under, or of a style with no resting file, said "no song ... is unread" and
+    ended with 0, the words and the status of every song read: the night's script took a wrong tag for a tag read through.)"""
+    tool = _tool()
+    stage = tmp_path / "studio" / "knight"
+    stage.mkdir(parents=True)
+    (stage / "resting.txt").write_text("# resting\nbone-mill-1/1 [audit-1126] why\nnight-fair-1/1 [new-1127] new\nstorm-09/2 2026-11-24: another reason\n", encoding="utf-8")
+    log = tmp_path / "judged.jsonl"
+    log.write_text(json.dumps(_row("gate-1126", "knight", "bone-mill-1/1", "", 3.0, folder="/drive/studio/knight/bone-mill-1/1")) + "\n", encoding="utf-8")
+    monkeypatch.setattr(tool, "VAR", tmp_path)
+    called = []
+    monkeypatch.setattr(tool, "read", lambda var, label, style, names, threads=2: called.append((label, style, names)) or 0)
+    assert tool.resting_under(tmp_path, "knight", "audit-1126") == ["bone-mill-1/1"] and tool.resting_under(tmp_path, "warcraft", "audit-1126") == []
+    # Every song under the tag is read: 0, in the words the night's script knows.
+    assert tool.main(["--log", str(log), "read", "gate-1126", "knight", "--tag", "audit-1126"]) == 0
+    out, err = capsys.readouterr()
+    assert "knight: no song resting under [audit-1126] is unread under gate-1126" in out and not err and not called
+    # A tag nothing rests under: said on standard error, with the tags that are there, and not 0.
+    assert tool.main(["--log", str(log), "read", "gate-1126", "knight", "--tag", "audit-1127"]) == tool.NOTHING != 0
+    out, err = capsys.readouterr()
+    assert "knight: nothing rests under [audit-1127]" in err and "[audit-1126] 1" in err and "[new-1127] 1" in err
+    assert not out and "is unread under" not in err and not called
+    # A style with no resting file: the same.
+    assert tool.main(["--log", str(log), "read", "gate-1126", "warcraft", "--tag", "audit-1126"]) == tool.NOTHING
+    out, err = capsys.readouterr()
+    assert "warcraft: nothing rests under [audit-1126]" in err and "resting.txt" in err and not out and "is unread under" not in err and not called
+    # And a tag with a song still to read has the judges read it, as before.
+    assert tool.main(["--log", str(log), "read", "gate-1126", "knight", "--tag", "new-1127"]) == 0
+    assert called == [("gate-1126", "knight", ["night-fair-1/1"])] and not capsys.readouterr().err
+
+
+def test_a_label_nothing_was_read_under_is_said_and_is_not_no_song_passed(tmp_path, monkeypatch, capsys):
+    """(2026-12-04, the audit: `check --passed` with a label nothing was read under printed nothing and ended with 0, as it does where
+    songs were read and none passed.) What passes and what the bar is are as they were."""
+    import os
+    import time
+    tool = _tool()
+    stage = tmp_path / "studio" / "knight"
+    rows = [dict(_row("watch", "knight", "old-%d/1" % n, "", 3.0 + n / 10, folder=str(stage / ("old-%d" % n) / "1")), at="2026-11-20T10:00") for n in range(5)]
+    rows += [dict(_row("gate-1126", "knight", "new-bad/1", "", 2.0, folder=str(stage / "new-bad/1")), at="2026-11-26T12:38"),
+             dict(_row("gate-1128", "knight", "salt-pan-1/1", "", 3.4, folder=str(stage / "salt-pan-1/1")), at="2026-11-26T12:38")]
+    (stage / "salt-pan-1/1").mkdir(parents=True)
+    (stage / "salt-pan-1/1" / "track.json").write_text("{}", encoding="utf-8")
+    made = time.mktime(time.strptime("2026-11-26T14:38", "%Y-%m-%dT%H:%M"))
+    os.utime(stage / "salt-pan-1/1" / "track.json", (made, made))                            # performed again two hours after it was read
+    log = tmp_path / "judged.jsonl"
+    log.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    monkeypatch.setattr(tool, "VAR", tmp_path)
+    # Read, and none passed: no name, nothing on standard error, and 0.
+    for flags in (["--passed"], ["--style", "knight", "--passed", "--own"]):
+        assert tool.main(["--log", str(log), "check", "gate-1126", *flags]) == 0
+        out, err = capsys.readouterr()
+        assert not out.split() and not err
+    # A label nothing was read under, or nothing in that style: said on standard error, nothing on standard output, and not 0.
+    for flags, where in ((["gate-1127", "--passed"], "gate-1127"), (["gate-1127", "--passed", "--own"], "gate-1127"),
+                         (["gate-1126", "--style", "warcraft", "--passed"], "gate-1126 in warcraft"), (["gate-1127"], "gate-1127")):
+        assert tool.main(["--log", str(log), "check", *flags]) == tool.NOTHING != 0
+        out, err = capsys.readouterr()
+        assert not out and "nothing was read under %s" % where in err
+    # A label whose every reading was made before its take was performed again has nothing that stands: said as that.
+    assert tool.main(["--log", str(log), "check", "gate-1128", "--passed"]) == tool.NOTHING
+    out, err = capsys.readouterr()
+    assert not out and "nothing read under gate-1128 stands" in err and "knight/salt-pan-1/1" in err
