@@ -91,3 +91,26 @@ def test_a_take_staged_before_the_sheets_were_kept_is_there_and_never_offered_ag
     listed.write_text("%s 2\n" % name, encoding="utf-8")
     assert tool.main(["--paper", str(listed), "--var", str(tmp_path)]) == 0
     assert capsys.readouterr().out.rstrip().endswith("STAGED ALREADY")
+
+
+def test_a_family_whose_latest_take_passed_by_a_hair_is_given_no_other(tmp_path, capsys):
+    """(2026-12-04: Yew Supper's family read 2.97, then 2.71, a hair over Warcraft's bar, then 2.43; over 305 pairs of one family's takes the
+    next passed 91 to 100 in 100 where the one before had passed by 0.15 or more, 69 to 78 where by less.) The latest take read decides."""
+    tool = _tool()
+    own = sorted((fam for fam, _ in build.plan() if fam.character.style == "knight" and not orchestra.band_of(fam, 3)), key=lambda fam: fam.name)
+    roomy, hair, fell_to_a_hair = (fam.name for fam in own[:3])
+    stage = tmp_path / "studio" / "knight"
+    rows = [_row("liked-%d/1" % n, 3.0 + n / 10, stage / ("liked-%d" % n) / "1", label="watch") for n in range(8)]     # the bar: 3.175
+    rows.append(_row(roomy + "/1", 3.175 + tool.ROOM + 0.05, _staged(stage, roomy, 1)))
+    rows.append(_row(hair + "/1", 3.175 + tool.ROOM - 0.05, _staged(stage, hair, 1)))         # over the bar, not by ROOM
+    rows.append(_row(fell_to_a_hair + "/1", 3.6, _staged(stage, fell_to_a_hair, 1)))
+    rows.append(_row(fell_to_a_hair + "/2", 3.2, _staged(stage, fell_to_a_hair, 2)))          # its latest: over by 0.025
+    log = tmp_path / "judged.jsonl"
+    log.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    found = {each["family"]: each for each in tool.candidates(tool.gate.rows_of(log), tmp_path, "knight")}
+    assert set(found) == {roomy}
+    assert abs(found[roomy]["room"] - (tool.ROOM + 0.05)) < 1e-9
+    assert tool.main(["knight", "--var", str(tmp_path), "--log", str(log)]) == 0
+    out = capsys.readouterr().out
+    assert "%s take 2   passed 1 of 1   room +0.20" % roomy.ljust(34) in out
+    assert hair not in out and fell_to_a_hair not in out

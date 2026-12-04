@@ -3,7 +3,9 @@ For each family of a style: how many of its staged takes passed the gate (tools/
 over the liked library's lower quartile for the style, read whole), counting each take by its latest whole reading made after its sheet
 was last revised and since it was last performed; and the families with a take that passed whose next take is the house's own players'
 (orchestra.band_of: "" below COVERS_FROM) — a further take of a family that has passed is new music the night can make (docs/plan.md, the
-standing cycle: "its family's others only after it has passed"). With --write each one's next take is written on paper (build.write,
+standing cycle: "its family's others only after it has passed"), and only where the family's latest take read passed with ROOM to spare
+(2026-12-04: a take's next one passes 91 to 100 in 100 where it passed by 0.15 or more, 69 to 78 where by less). With --write each one's
+next take is written on paper (build.write,
 nothing staged): its pace and metre, who carries its tune (the busiest lead voice, its middle pitch, and how many notes it has for each of
 the next voice's), its bass's notes a bar, and its title. --paper writes a list of takes ("family take" a line) the same way.
 
@@ -25,6 +27,12 @@ import gate  # noqa: E402
 
 VAR = gate.VAR
 TAKEN = ("sheet.json", "track.json")      # what of a take, staged, says it is there
+# How far over the bar a family's latest take read must have passed — the lesser of its two margins, SongEval's mean over the bar's score
+# and its Memorability over the bar's — for the family to be given another take. (2026-12-04, Yew Supper: its family read 2.97, then 2.71,
+# a hair over Warcraft's bar, then 2.43. Over 305 pairs of one family's takes read one after the other, the next passed 91 in 100 in both
+# styles where the one before had passed by 0.15 to 0.30, 96 to 100 by more, and 69 to 78 by less; and on average a family's next take
+# reads 0.01 to 0.03 under the one before.)
+ROOM = 0.15
 
 
 def readings(rows: list[dict], var: Path, style: str) -> dict[str, dict]:
@@ -47,7 +55,8 @@ def readings(rows: list[dict], var: Path, style: str) -> dict[str, dict]:
 
 
 def tally(rows: list[dict], var: Path, style: str) -> dict[str, dict]:
-    """By family: its staged takes, and how many of them were read and passed against the style's bar."""
+    """By family: its staged takes, how many of them were read and passed against the style's bar, and each read take's margin over it (the
+    lesser of the mean's over the bar's score and Memorability's over the bar's: under 0 is under the bar)."""
     bar = gate.library(rows, "whole").get(style)
     if bar is None:
         raise ValueError("No whole readings of %s's liked library to hold its songs to (tools/gate.py library)" % style)
@@ -60,7 +69,7 @@ def tally(rows: list[dict], var: Path, style: str) -> dict[str, dict]:
         family, take = folder.parent.name, folder.name
         if not take.isdigit():
             continue
-        each = out.setdefault(family, {"takes": [], "read": 0, "passed": 0})
+        each = out.setdefault(family, {"takes": [], "read": 0, "passed": 0, "margins": {}})
         if int(take) in each["takes"]:
             continue
         each["takes"].append(int(take))
@@ -69,12 +78,13 @@ def tally(rows: list[dict], var: Path, style: str) -> dict[str, dict]:
             continue
         each["read"] += 1
         each["passed"] += statistics.fmean(row["songeval"].values()) >= bar["score"] and row["songeval"]["Memorability"] >= bar["memorability"]
+        each["margins"][int(take)] = min(statistics.fmean(row["songeval"].values()) - bar["score"], row["songeval"]["Memorability"] - bar["memorability"])
     return out
 
 
 def candidates(rows: list[dict], var: Path, style: str) -> list[dict]:
-    """The families of a style with a take that passed whose next take is the house's own, the surest first (the share of its read takes that
-    passed, then how many)."""
+    """The families of a style with a take that passed whose next take is the house's own, and whose latest take read passed with ROOM to
+    spare, the surest first (the share of its read takes that passed, then how many). Each says its latest read take's margin ("room")."""
     from freerock.studio import build, orchestra
     plan = {fam.name: fam for fam, _ in build.plan() if fam.character.style == style}
     out = []
@@ -83,7 +93,10 @@ def candidates(rows: list[dict], var: Path, style: str) -> list[dict]:
         nxt = max(each["takes"]) + 1
         if fam is None or not each["passed"] or nxt >= orchestra.COVERS_FROM or orchestra.band_of(fam, nxt):
             continue
-        out.append({"family": family, "take": nxt, "passed": each["passed"], "read": each["read"], "fam": fam})
+        room = each["margins"][max(each["margins"])]
+        if room < ROOM:
+            continue
+        out.append({"family": family, "take": nxt, "passed": each["passed"], "read": each["read"], "room": room, "fam": fam})
     return sorted(out, key=lambda c: (-c["passed"] / c["read"], -c["passed"], c["family"]))
 
 
@@ -144,9 +157,9 @@ def main(argv: list[str] | None = None) -> int:
     if not args.style:
         parser.error("say the style, or --paper")
     found = candidates(gate.rows_of(Path(args.log)), Path(args.var), args.style)
-    print("%s: %d families with a take that passed and a next take of the house's own" % (args.style, len(found)))
+    print("%s: %d families with a take that passed, the latest with room (%.2f), and a next take of the house's own" % (args.style, len(found), ROOM))
     for each in found[:args.most or None]:
-        head = "%-34s take %d   passed %d of %d" % (each["family"], each["take"], each["passed"], each["read"])
+        head = "%-34s take %d   passed %d of %d   room %+.2f" % (each["family"], each["take"], each["passed"], each["read"], each["room"])
         print(head + ("   " + details(on_paper(each["fam"], each["take"])) if args.write else ""))
     return 0
 
