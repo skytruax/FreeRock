@@ -51,6 +51,21 @@ dictated, where it drove the change.
   broken only where a phrase is wider than the instrument. Each note outside the range had gone an octave by itself, so a tune written
   B-flat, C, D was played B-flat, C and the D an octave down. Companies' takes with the fault 101 of 221, now 8; bands' 23 of 250, now 11.
 - A heavy band's bass break in 3/4 plays its riff's first three beats as written, not a four-beat riff stretched over the bar.
+- **"the new arrangements feel random and unmusical"**: what the lead sings is now on its chords, in new sheets (songs already made keep
+  theirs). A band's lead guitar bends only the notes that lie between its chords' notes, after the line is written, and whoever doubles it
+  plays the notes it plays: they had been a semitone apart on three notes in ten at the arrivals and summits, and the twin a third over it
+  less than half the time. The bars of the tune quoted in the openings, builds, climbs and closes sit on their chords and end on them
+  (a fragment had ended off its chord six times in ten); the rise's run lands a step under the tune's first note, not a seventh over it;
+  and the close comes home on the theme's own cadence to the key note, where half the songs ended a step off it.
+- House's hook is sung over the chords it was written for. A theme laid the tune's phrases one every four bars while the chord loop went
+  round under them, so 63% of its lead bars sounded over another chord: each phrase is now made for the bars it lands on. A theme's lead
+  is on its chord 90% of the time (strong notes 97%), where it was 53%; an opening's and a close's 89%. The calm acts no longer get the hard
+  bus's lead and chord lift, and `house.measure` checks the lead against its chords in every part, not only the key of the last drop.
+- The players MuseScore is given a score are no longer told to play every quick note short: a note has a dot where the writer left a
+  silence after it, and quick notes that run on are slurred, as a player bows or breathes them (in six takes a tune's dotted notes went
+  from 37% to 5% and its slurred ones from 50% to 88%; a guitar solo had no slur at all). The humanising no longer moves the strength of
+  their notes, which MuseScore hears only as one of seven dynamics: one note in five had come under another dynamic than written, and none
+  of 74 written accents was left; in new sheets none now, and all 74.
 
 ## 2026-12-03: the fiddle takes its turn
 
