@@ -60,6 +60,12 @@ def standing(var_dir: Path, style: str) -> forever.Bucket:
         if bucket.live() and (best is None or len(bucket.live()) > len(best.live())):
             best = bucket
     if best is None:
+        # (2026-12-04, Sky: "new fixed songs, so fix them or delete them": every song of a style may rest, and its bucket is then
+        # empty on purpose. It is still the style's bucket, and the next build is made beside it.)
+        index = root / style / forever.ALL / "bucket.json"
+        if index.is_file():
+            kept = json.loads(index.read_text(encoding="utf-8"))
+            return forever.Bucket(root, forever.ALL, style, kept["bpm"], kept["tonic"])
         raise ValueError("The %s style has no bucket to build again" % style)
     return best
 
@@ -99,8 +105,17 @@ def swap(var_dir: Path, style: str) -> Path:
     Returns where the old one is kept."""
     here = standing(var_dir, style).folder.resolve()
     ready = forever.beside(Path(var_dir) / "buckets", forever.NEXT) / style / here.name
-    if not (ready / "bucket.json").is_file() or not json.loads((ready / "bucket.json").read_text(encoding="utf-8"))["pieces"]:
+    if not (ready / "bucket.json").is_file():
         raise ValueError("No bucket for %s has been built beside the one that plays (%s)" % (style, ready))
+    if not json.loads((ready / "bucket.json").read_text(encoding="utf-8"))["pieces"]:
+        # (2026-12-04, Sky: "new fixed songs, so fix them or delete them".) A bucket with no songs is swapped in only when every staged
+        # song of the style rests: then the player is to have none of them. Empty for any other reason, a build went wrong.
+        rest = resting(var_dir, style)
+        playing = ["%s/%s" % (folder.parent.name, folder.name) for folder in studio.staged(Path(var_dir), style)]
+        playing = [name for name in playing if name not in rest]
+        if playing:
+            raise ValueError("The bucket built beside for %s has no songs, and %d staged songs do not rest (%s): a build that went wrong "
+                             "is not swapped in (%s)" % (style, len(playing), ", ".join(playing[:3]) + (" ..." if len(playing) > 3 else ""), ready))
     kept = forever.beside(Path(var_dir) / "buckets", forever.BEFORE) / style / here.name
     if kept.exists():
         shutil.rmtree(kept)

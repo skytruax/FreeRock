@@ -278,6 +278,41 @@ def test_a_build_that_fails_leaves_nothing_to_swap_in(tmp_path, monkeypatch):
     assert pieces.build_beside(tmp_path, "warcraft")[1]["put"] == 1, "what it left was in the way of the next"
 
 
+def _rest(var: Path, *names: str) -> None:
+    (var / "studio" / "warcraft" / "resting.txt").write_text("".join("%s [old-1204] out of the player\n" % name for name in names), encoding="utf-8")
+
+
+def test_a_style_whose_every_song_rests_is_swapped_in_empty_and_built_again_later(tmp_path):
+    """(2026-12-04, Sky: "new fixed songs, so fix them or delete them": every song of a style taken out of the player, each kept staged.
+    The swap refused a bucket with no songs, and a style whose bucket had none could not be built again.)"""
+    _bucket(tmp_path, [_stage(tmp_path, 1), _stage(tmp_path, 2)])
+    _rest(tmp_path, "test-family/1", "test-family/2")
+    new, done = pieces.build_beside(tmp_path, "warcraft")
+    assert done["put"] == 0 and not new.pieces
+    pieces.swap(tmp_path, "warcraft")
+    empty = pieces.standing(tmp_path, "warcraft")
+    assert empty.folder == tmp_path / "buckets" / "warcraft" / forever.ALL and not empty.live() and not empty.pieces
+    # The server finds the style's bucket and has nothing of it to play: no page is sent a bucket (conductor: `here.live()`).
+    served = forever.Buckets(tmp_path / "buckets").home("warcraft", "Duskwood")
+    assert served.folder == empty.folder and not served.live()
+    _rest(tmp_path, "test-family/1")                                    # a song brought back
+    again, done = pieces.build_beside(tmp_path, "warcraft")
+    assert done["put"] == 1
+    pieces.swap(tmp_path, "warcraft")
+    assert len(pieces.standing(tmp_path, "warcraft").pieces) == 5
+
+
+def test_an_empty_build_is_not_swapped_in_while_a_staged_song_does_not_rest(tmp_path):
+    _bucket(tmp_path, [_stage(tmp_path, 1), _stage(tmp_path, 2)])
+    _rest(tmp_path, "test-family/1")
+    (tmp_path / "studio" / "warcraft" / "test-family" / "2" / "lead.flac").write_bytes(b"spoilt")
+    new, done = pieces.build_beside(tmp_path, "warcraft")
+    assert done["put"] == 0 and len(done["wrong"]) == 1 and not new.pieces
+    with pytest.raises(ValueError, match="has no songs, and 1 staged songs do not rest .test-family/2."):
+        pieces.swap(tmp_path, "warcraft")
+    assert len(pieces.standing(tmp_path, "warcraft").pieces) == 10, "the bucket that plays was changed"
+
+
 def _tool(monkeypatch, var: Path, up: bool):
     spec = importlib.util.spec_from_file_location("fresh_bucket", REPO / "tools" / "fresh_bucket.py")
     module = importlib.util.module_from_spec(spec)
@@ -301,6 +336,12 @@ def test_the_command_builds_with_the_server_up_and_swaps_only_with_it_stopped(tm
     shutil.rmtree(tmp_path / "studio" / "warcraft" / "test-family" / "2")
     (tmp_path / "studio" / "warcraft" / "test-family" / "1" / "lead.flac").write_bytes(b"spoilt")
     assert up.main(["warcraft", "--beside"]) == 1 and "NOT put in" in capsys.readouterr().out
+    # Every song resting: built with none, said as the rebuild's script reads it, and swapped in (2026-12-04).
+    _rest(tmp_path, "test-family/1")
+    assert up.main(["warcraft", "--beside"]) == 0
+    said = capsys.readouterr().out
+    assert "0 tracks put in; the bucket now has 0 pieces in 0 tracks" in said and "1 songs resting" in said
+    assert down.main(["warcraft", "--swap"]) == 0 and "is in its place" in capsys.readouterr().out
 
 
 def test_a_server_that_does_not_answer_in_time_is_up(monkeypatch):
