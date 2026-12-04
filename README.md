@@ -393,8 +393,8 @@ listener, and nothing it measures has been shown to tell a song they like from o
 music sounds really terrible, i think we need to do an overhaul on how we do taste and judgement, the
 new arrangements feel random and unmusical", 4 December 2026).
 
-**Only the listener's Good brings a song in.** Since that day ("we only want new fixed shit, so
-either fix it or start over") every song is staged and rests until the listener has heard it on the
+**Only the listener's Good brings a song in.** Since that day ("new fixed songs, so fix them or
+delete them") every song is staged and rests until the listener has heard it on the
 page of songs to hear and called it good. Before every build, `tools/rest.py heard <style>` takes the
 verdicts in: a resting song with a standing Good comes back and is let in (`admitted.txt`, with the
 time of the Good), and a song in the player with a standing Bad rests under `[bad]`. A Good given

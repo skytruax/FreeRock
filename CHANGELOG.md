@@ -38,7 +38,7 @@ dictated, where it drove the change.
   called bad is left at once and not played while that stands. Every verdict is a line of `var/log/verdicts.jsonl`, read again when the
   server starts, and every song a player page sounded is a line of `var/log/hearings-YYYY-MM.jsonl`: when it began and ended, how far it
   got, the take of each channel and why it stopped.
-- **"we only want new fixed shit, so either fix it or start over"**: a song comes into the player only on the listener's Good. New songs
+- **"new fixed songs"**: a song comes into the player only on the listener's Good. New songs
   are heard on a page of their own, `/listen/hear.html` (`tools/hear_page.py`): each whole, the newest first, with its key, tempo, meter
   and length, and Good, Bad and Undo. Before each build `tools/rest.py heard <style>` brings back every resting song with a standing Good
   and rests every song in the player with a standing Bad. A Good given before the song was performed again brings nothing back, a log of
