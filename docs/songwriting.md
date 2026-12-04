@@ -485,8 +485,13 @@ drawn from the two word lists and is unique. A take writes from `Random(seed × 
 and take always write the same notes.
 
 **Kin.** In the player, pieces of one family at the same place in the story, of the same length and
-bar, are kin (`forever.js`, `_index`). `_cast` takes each channel from any of them, keeping whoever
-played that channel in the piece before: the same story, told by another band. So a family's
+bar, are kin (`forever.js`, `_index`). Since 2026-12-04 a take is played whole: `_cast` gives every
+channel of a piece to that piece's own take ("the new arrangements feel random and unmusical": every
+take has tunes of its own and an accompaniment, a bass and drums written and levelled for them, and
+on the evening before ten of eleven Knight Rock songs had sounded with their channels from two to
+five takes, which nobody had heard or judged together). With `?lend=1` in the player page's address
+the kin lend their parts as they did until then, any one of them for each channel, whoever played a
+channel in the piece before going on: the same story, told by another band. So a family's
 changes, key and tempo must never change once a take of it exists (`orchestra.family`). What has
 been heard counts by family and goes round (`_rotation`): a family never heard comes first, one
 heard costs 1.2 and up to 1.0 more for each of its last three hearings (falling away over some six

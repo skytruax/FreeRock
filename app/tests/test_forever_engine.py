@@ -570,7 +570,9 @@ async def test_a_song_is_followed_by_one_that_other_instruments_play(results):
     bands = [band(song) for song in played["round"][:6]]
     assert all(one != other for one, other in zip(bands, bands[1:])), "two songs of the same instruments in a row: %s" % played["round"]
     assert len(played["unsaid"]) >= 3 and len(set(played["unsaid"][:3])) == 3, played["unsaid"]
-    # A family's takes are played channel by channel together where one band plays them, and never two bands at once.
+    # A song is played whole, one take at a time. Where the kin lend their parts (the page's ?lend=1), a family's takes are played
+    # channel by channel together where one band plays them, and never two bands at once.
+    assert played["mixed"]["whole"] == 0, played["mixed"]
     assert played["mixed"]["one"] > 0 and played["mixed"]["two"] == 0, played["mixed"]
 
 
@@ -644,11 +646,18 @@ async def test_a_piece_says_which_channels_stand_in_for_which_and_how_little_it_
     assert levels["bass"] < 0.002
 
 
-async def test_pieces_over_the_same_changes_lend_each_other_their_parts(results):
+async def test_a_song_is_played_whole_and_its_kin_lend_their_parts_only_where_asked(results):
+    """(2026-12-04: "the new arrangements feel random and unmusical". Every take has tunes of its own, and its accompaniment, bass and
+    drums were written and levelled for them; on the evening before, ten of eleven Knight Rock songs had sounded with their five
+    channels from two to five takes.) A piece's channels are its own take's. With `lend` (the page's ?lend=1) its kin, the
+    pieces written over the same changes at the same place in the story, lend their parts as they did until then."""
     kin = of(results, "pieceKin")
-    assert kin["mixed"] >= 3, "the parts were never taken from more than one piece"
-    assert kin["casts"] >= 4
-    assert kin["late"] == 0
+    assert kin["whole"]["mixed"] == 0, "a channel was taken from another take"
+    assert kin["whole"]["casts"] >= 2, "only one of the three kin was ever played"
+    assert kin["whole"]["late"] == 0
+    assert kin["lent"]["mixed"] >= 3, "the parts were never taken from more than one piece"
+    assert kin["lent"]["casts"] >= 4
+    assert kin["lent"]["late"] == 0
 
 
 @pytest.mark.parametrize("name", ["pieceLong", "pieceLongPlaced"])
@@ -662,6 +671,16 @@ async def test_a_long_track_is_played_in_its_order_and_kin_keep_to_their_place(r
     assert all(parts == 3 for parts in long["parts"]), "a piece came without all its parts: %s" % long["parts"]
     assert long["astray"] == 0, "a part was played under a piece from another place in the story"
     assert long["mixed"] >= 1, "the two takes never lent each other a part"
+    assert long["late"] == 0
+
+
+async def test_a_long_track_is_played_through_by_one_take(results):
+    """The same nine pieces in two takes, as the player plays them: right through in their order, and no piece with a part of
+    the other take's."""
+    long = of(results, "pieceLongWhole")
+    assert long["order"] == list(range(9)), "the track was not played right through"
+    assert all(parts == 3 for parts in long["parts"]), "a piece came without all its parts: %s" % long["parts"]
+    assert long["astray"] == 0 and long["mixed"] == 0, "a part of the other take was played: %s" % long
     assert long["late"] == 0
 
 

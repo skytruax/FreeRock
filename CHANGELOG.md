@@ -3,6 +3,15 @@
 Newest first. Words in quotation marks are what was said while listening or playing, as typed or
 dictated, where it drove the change.
 
+## 2026-12-04: a song is played whole
+
+- **"the music sounds really terrible, i think we need to do an overhaul on how we do taste and judgement, the new arrangements feel
+  random and unmusical"**: the player had been giving each channel of a song to any take of its family, "the same story, told by another
+  band each time". But every take has tunes of its own, with an accompaniment, a bass and drums written and balanced for them, and the
+  takes of a family had come to differ in who sings; on the evening before, ten of the eleven Knight Rock songs heard had their five
+  channels from two to five takes, mixtures nobody had heard or judged. A take is now played whole, every channel its own. `?lend=1` in
+  the player page's address brings the lending back for a comparison by ear.
+
 ## 2026-12-03: the fiddle takes its turn
 
 - **"make better music, figure out how"**: set against the judges' readings of 739 songs, the house's own songs were sound, and what

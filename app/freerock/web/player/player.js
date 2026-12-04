@@ -88,6 +88,12 @@
     },
   };
 
+  // Whether the takes of a family lend each other their parts, as they did until 2026-12-04: ?lend=1 in the page's
+  // address (forever.js, _cast). Without it every song is played whole, each channel from its own take.
+  function lendAsked() {
+    return new URLSearchParams(window.location.search).get("lend") === "1";
+  }
+
   // A song asked for in the page's address, played once when the music begins: ?cue=<style>/<family>/<take>[&at=climb]
   // (forever.js, _cued).
   function cueAsked() {
@@ -110,7 +116,8 @@
     const bucket = message.bucket;
     if (!ctx) ctx = new AudioContext({ sampleRate: bucket.rate, latencyHint: "interactive" });
     if (!engine) {
-      engine = new FreeRockForever(ctx, phraseLoader, { report: problem, memory: heard, cue: cueAsked(), cueSpent: forgetCue });
+      engine = new FreeRockForever(ctx, phraseLoader, { report: problem, memory: heard, cue: cueAsked(), cueSpent: forgetCue,
+                                                       lend: lendAsked() });
       engine.setVolume(volume());
       if (target) await engine.setTarget(target);
     }

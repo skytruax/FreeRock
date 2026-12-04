@@ -234,8 +234,8 @@ separate recordings in step with each other:
 
 Pieces run straight into each other and the track tells its story. Light and heavy tracks take
 turns, so a long stay in one place doesn't keep getting more intense. Takes of the same family
-share a form and a key, so each channel's part can come from a different take: the same story,
-told by another band each time.
+share a form and a key, and each is a song of its own: a take is played whole, every channel
+from that take, as it was written and balanced.
 
 ### Where you are, and what is going on
 

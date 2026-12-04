@@ -183,6 +183,8 @@
       this.ctx = ctx;
       this.loader = loader;
       this.random = options.random || Math.random;
+      // Whether a piece's kin lend it their parts (see _cast). Off: a take is played whole.
+      this.lend = options.lend === true;
       // Where trouble that nobody is waiting on goes (a phrase that could not be fetched ahead
       // of time). The page shows it and sends it to the server. Without one it is thrown, and
       // the browser reports it.
@@ -658,9 +660,10 @@
 
     // The pieces a bucket holds, by id, each with its parts laid out by stretch and by channel.
     // A piece that is missing any of its parts is left out. Pieces of one family (written over
-    // the same changes, bar for bar) that stand at the same place in the story are kin: any
-    // channel of one may be played with the other channels of another, where one band plays them
-    // (a family's later takes are other bands': their guitars are not laid over this one's drums).
+    // the same changes, bar for bar) that stand at the same place in the story are kin: where
+    // the kin lend their parts (`lend`, see _cast), any channel of one may be played with the
+    // other channels of another, where one band plays them (a family's later takes are other
+    // bands': their guitars are not laid over this one's drums).
     //
     // The place is how many pieces of its track come before a piece, not its story word: a long
     // track has a word more than once (a theme, a second theme, the calm between two rises),
@@ -713,11 +716,22 @@
     }
 
     // Who plays what in a piece: for each channel, the piece its part is taken from. That is the
-    // piece itself, or for a piece with kin any one of them, so that the same story is told by
-    // another band each time. `before` is who played what in the piece this one follows
-    // (channel -> track): whoever was playing goes on playing.
+    // piece itself: a take is played whole, every channel its own, as it was written, performed
+    // and balanced. (2026-12-04: "the new arrangements feel random and unmusical". Until then
+    // each channel was drawn from any of the piece's kin, "the same story, told by another band
+    // each time". But every take has tunes of its own, and its accompaniment, its bass and its
+    // drums were written and levelled for them; a family's takes had come to differ in who
+    // sings; and on the evening before, ten of the eleven Knight Rock songs heard had their five
+    // channels from two to five takes, which nobody had ever heard or judged together.)
+    // With `lend` (the page's address, ?lend=1) the kin lend their parts as they did: any one
+    // of them for each channel, `before` being who played what in the piece this one follows
+    // (channel -> track), so that whoever was playing goes on playing.
     _cast(piece, before) {
       const cast = {}, channels = new Set();
+      if (!this.lend) {
+        for (const channel of CHANNELS) if (piece.channels.has(channel)) cast[channel] = piece;
+        return cast;
+      }
       for (const other of piece.kin) for (const channel of other.channels) channels.add(channel);
       for (const channel of CHANNELS) {
         if (!channels.has(channel)) continue;

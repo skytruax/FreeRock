@@ -102,7 +102,7 @@ async function render(seconds, options) {
   const ctx = new OfflineAudioContext(2, seconds * RATE, RATE);
   const engine = new FreeRockForever(ctx, makeLoader(options.kind || "tones", options.fetched),
                                      { limiter: options.limiter === true, random: options.random || seeded(7), cue: options.cue,
-                                       report: options.report, memory: options.memory });
+                                       report: options.report, memory: options.memory, lend: options.lend === true });
   await engine.setTarget(options.target || mix(1));
   await engine.setBucket(bucket);
   await engine.start();
@@ -908,32 +908,38 @@ tests.pieceLevels = async () => {
            bass: strength(run.data, 3, 5, tone("bass")) };
 };
 
-// Pieces written over the same changes lend each other their parts.
+// Pieces written over the same changes are kin. A song is played whole, every channel from its own take
+// (2026-12-04: "the new arrangements feel random and unmusical"); only where the kin lend (`lend`, the page's
+// ?lend=1) do they give each other their parts, as they did until then.
 tests.pieceKin = async () => {
   const kin = (id) => ({ id, family: "changes", story: "theme", track: id });
-  const run = await render(260, { bucket: makePieces("kin", [kin("a"), kin("b"), kin("c")]), tickEvery: 2.0 });
-  const casts = new Set(), mixed = [];
-  const starts = new Map();
-  for (const entry of run.engine.log) {
-    const key = entry.at.toFixed(3);
-    if (!starts.has(key)) starts.set(key, {});
-    starts.get(key)[entry.channel] = pieceOf(entry);
-  }
-  for (const cast of starts.values()) {
-    if (Object.keys(cast).length < 3) continue;
-    casts.add(JSON.stringify(cast));
-    if (new Set(Object.values(cast)).size > 1) mixed.push(cast);
-  }
-  return { casts: casts.size, mixed: mixed.length, late: run.engine.late };
+  const count = async (name, lend) => {
+    const run = await render(260, { bucket: makePieces(name, [kin("a"), kin("b"), kin("c")]), tickEvery: 2.0, lend });
+    const casts = new Set(), mixed = [];
+    const starts = new Map();
+    for (const entry of run.engine.log) {
+      const key = entry.at.toFixed(3);
+      if (!starts.has(key)) starts.set(key, {});
+      starts.get(key)[entry.channel] = pieceOf(entry);
+    }
+    for (const cast of starts.values()) {
+      if (Object.keys(cast).length < 3) continue;
+      casts.add(JSON.stringify(cast));
+      if (new Set(Object.values(cast)).size > 1) mixed.push(cast);
+    }
+    return { casts: casts.size, mixed: mixed.length, late: run.engine.late };
+  };
+  return { whole: await count("kin", false), lent: await count("kinlent", true) };
 };
 
 // A long track: nine pieces, with the story's words coming round more than once (a theme, a
-// second theme, the calm between two rises). It is played right through in its order, and
-// where two takes of it are in the bucket, a part is only ever lent to the piece that stands
-// at the same place: never the drums of the second theme under the tune of the first, though
-// both are called "theme" and are the same length. `placed` says whether the bucket tells
-// each piece's place, or leaves the player to count the pieces that lead to it.
-const longTrack = async (placed) => {
+// second theme, the calm between two rises). It is played right through in its order, every
+// channel its own take's; and where two takes of it are in the bucket and the kin lend
+// (`lend`), a part is only ever lent to the piece that stands at the same place: never the
+// drums of the second theme under the tune of the first, though both are called "theme" and
+// are the same length. `placed` says whether the bucket tells each piece's place, or leaves
+// the player to count the pieces that lead to it.
+const longTrack = async (placed, lend) => {
   const words = ["open", "theme", "theme", "rise", "moment", "theme", "rise", "moment", "close"];
   const pieces = [];
   for (const take of ["a", "b"]) {
@@ -942,8 +948,8 @@ const longTrack = async (placed) => {
       placed ? { place: index } : {})));
   }
   const length = 4 * BAR / RATE;
-  const run = await render(words.length * length + 6, { bucket: makePieces(placed ? "placed" : "long", pieces), tickEvery: 2.0,
-                                                        random: seeded(3) });
+  const run = await render(words.length * length + 6, { bucket: makePieces((placed ? "placed" : "long") + (lend ? "" : "whole"), pieces),
+                                                        tickEvery: 2.0, random: seeded(3), lend });
   const slots = new Map();
   let astray = 0, mixed = 0;
   for (const entry of run.engine.log) {
@@ -958,8 +964,9 @@ const longTrack = async (placed) => {
   return { order, parts: order.map((slot) => slots.get(slot).length), astray, mixed, late: run.engine.late,
            words: order.map((slot) => words[Number(slots.get(slot)[0].slice(1))]) };
 };
-tests.pieceLong = () => longTrack(false);
-tests.pieceLongPlaced = () => longTrack(true);
+tests.pieceLong = () => longTrack(false, true);
+tests.pieceLongPlaced = () => longTrack(true, true);
+tests.pieceLongWhole = () => longTrack(true, false);
 
 // A song asked for by name, once: it begins where it is asked to (here its climb, the piece before its last moment),
 // every channel from its own take though another take of it lends parts, goes on to its end, and the cue is spent.
@@ -1225,10 +1232,11 @@ tests.pieceSounds = async () => {
     round: await order("sounds", [by("house1", house), by("house2", house), by("twang1", twang), by("twang2", twang),
                                   by("lounge1", lounge), by("lounge2", lounge)], 170),
     unsaid: await order("unsounded", [by("one", []), by("two", []), by("three", [])], 90),
-    // Two takes of one family: how many times a moment had channels of both, where one band plays them and where two do.
+    // Two takes of one family: how many times a moment had channels of both, where one band plays them and where two do,
+    // with the kin lending their parts (`lend`) and, as the player plays them, without.
     mixed: await (async () => {
-      const count = async (key, band) => {
-        const run = await render(120, { tickEvery: 2.0, random: seeded(3), target: Object.assign(mix(1), { kinds: ["pastoral"] }),
+      const count = async (key, band, lend) => {
+        const run = await render(120, { tickEvery: 2.0, random: seeded(3), target: Object.assign(mix(1), { kinds: ["pastoral"] }), lend,
           bucket: makePieces(key, [{ id: "one", family: "song", moods: ["pastoral"] }, { id: "two", family: "song", moods: ["pastoral"], band }]) });
         const at = new Map();
         for (const entry of run.engine.log) {
@@ -1238,7 +1246,7 @@ tests.pieceSounds = async () => {
         }
         return [...at.values()].filter((songs) => songs.size > 1).length;
       };
-      return { one: await count("oneband", ""), two: await count("twobands", "doom") };
+      return { one: await count("oneband", "", true), two: await count("twobands", "doom", true), whole: await count("onebandwhole", "", false) };
     })(),
   };
 };
