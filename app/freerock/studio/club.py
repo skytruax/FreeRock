@@ -1188,6 +1188,34 @@ def strokes_off(notes: list[Note], audio: np.ndarray, beat_frames: float, span: 
     return {pitch: heap(each) for pitch, each in sorted(found.items()) if len(each) >= 8}
 
 
+def bus_of(channel: str, about: dict) -> list[str]:
+    """What is on a channel's folder at the House desk, for a sheet (its `about`): the channel's own bus and what its act's drive adds to it."""
+    bus = sounds.bus(channel, style="house")
+    if channel == "drums":
+        # A drum machine on a dance floor is not a kit in a hall: no room around it and no tape on it, only the box
+        # at 250 Hz taken down and a compressor slow enough to let every stroke through (measured against the liked
+        # house stems: the strokes rose a third as fast as theirs through the orchestra's drum bus).
+        bus = [sounds.equalise(low_cut=28.0, bands=((250.0, -3.0, 1.2),)), sounds.squeeze(-16.0, 2.5, 12.0, 120.0, 1.5),
+               sounds.ceiling(-1.0, push=1.5)]
+    drive = ACTS[about["sounds"]].drive if about.get("sounds") in ACTS else 0.0
+    # (2026-12-04, the audit of the code: a calm song's act's drive is the drums' and the bass's alone, as `Act.drive` and the handbook say, and its stabs keep their room (`perform`: `heard.drive`); but the two
+    # lines below asked only for a drive, so the six driven acts of the inns, camps and nights, 105 planned takes, had the hard songs' lift on their chords and their lead too: 2.5 dB at 2.5 kHz, 1.5 dB at
+    # 1.8 kHz, 3 dB from 3.2 kHz, lifts the drive does not scale. Those are a hard song's.)
+    hard = drive and not about["calm"]
+    if drive and channel == "drums":
+        # A hard act's drums (2026-11-24): what rings between the strokes brought up under them, and the whole through hot tape.
+        bus = bus[:-1] + [sounds.smash(0.55 * drive, makeup=8.0), sounds.warm(drive), sounds.equalise(high_shelf=(3000.0, 2.0 * drive))] + bus[-1:]
+    elif drive and channel == "bass":
+        bus = bus[:-1] + [sounds.burn(0.4 * drive), sounds.warm(drive), sounds.enhance(0.5 * drive)] + bus[-1:]
+    elif hard and channel == "rhythm":
+        # ...its stabs (the whole of Riot Line's and Blast Furnace's mixes stood 3 dB short from 1.2 to 5 kHz of what such a record has there).
+        bus = bus[:-1] + [sounds.equalise(low_cut=90.0, bands=((2500.0, 2.5, 0.9),)), sounds.warm(0.4 * drive)] + bus[-1:]
+    elif hard and channel == "lead":
+        # ...and its lead: a riff at the bottom of a synth's range is dull (Blast Furnace's 21 dB down from 5 kHz): its edge up, hot tape, a little air made out of it.
+        bus = bus[:-1] + [sounds.equalise(low_cut=110.0, bands=((1800.0, 1.5, 0.9),), high_shelf=(3200.0, 3.0)), sounds.warm(0.6 * drive), sounds.excite(0.3 * drive)] + bus[-1:]
+    return bus
+
+
 def stage(name: str, take: int) -> dict:
     """Writes one take of a house family as its sheet and performs it (`write`, `perform`). A take whose sheet a musician has
     revised is performed from its sheet (`sheet.revised_of`)."""
@@ -1234,26 +1262,7 @@ def _perform(sheet: Sheet) -> dict:
             back = RECOVER[channel]
             moves += [(at - 0.02, 1.0), (at, down), (at + 0.08, down), (at + 0.6 * back, down + 0.35 * (1.0 - down)), (at + back, 1.0)]
             last = at + back
-        bus = sounds.bus(channel, style="house")
-        if channel == "drums":
-            # A drum machine on a dance floor is not a kit in a hall: no room around it and no tape on it, only the box
-            # at 250 Hz taken down and a compressor slow enough to let every stroke through (measured against the liked
-            # house stems: the strokes rose a third as fast as theirs through the orchestra's drum bus).
-            bus = [sounds.equalise(low_cut=28.0, bands=((250.0, -3.0, 1.2),)), sounds.squeeze(-16.0, 2.5, 12.0, 120.0, 1.5),
-                   sounds.ceiling(-1.0, push=1.5)]
-        drive = ACTS[about["sounds"]].drive if about.get("sounds") in ACTS else 0.0
-        if drive and channel == "drums":
-            # A hard act's drums (2026-11-24): what rings between the strokes brought up under them, and the whole through hot tape.
-            bus = bus[:-1] + [sounds.smash(0.55 * drive, makeup=8.0), sounds.warm(drive), sounds.equalise(high_shelf=(3000.0, 2.0 * drive))] + bus[-1:]
-        elif drive and channel == "bass":
-            bus = bus[:-1] + [sounds.burn(0.4 * drive), sounds.warm(drive), sounds.enhance(0.5 * drive)] + bus[-1:]
-        elif drive and channel == "rhythm":
-            # ...its stabs (the whole of Riot Line's and Blast Furnace's mixes stood 3 dB short from 1.2 to 5 kHz of what such a record has there).
-            bus = bus[:-1] + [sounds.equalise(low_cut=90.0, bands=((2500.0, 2.5, 0.9),)), sounds.warm(0.4 * drive)] + bus[-1:]
-        elif drive and channel == "lead":
-            # ...and its lead: a riff at the bottom of a synth's range is dull (Blast Furnace's 21 dB down from 5 kHz): its edge up, hot tape, a little air made out of it.
-            bus = bus[:-1] + [sounds.equalise(low_cut=110.0, bands=((1800.0, 1.5, 0.9),), high_shelf=(3200.0, 3.0)), sounds.warm(0.6 * drive), sounds.excite(0.3 * drive)] + bus[-1:]
-        folders.append((desk.Line(channel, desk.bare(channel, []), effects=bus, moves=moves), under[channel]))
+        folders.append((desk.Line(channel, desk.bare(channel, []), effects=bus_of(channel, about), moves=moves), under[channel]))
     seconds = sheet.bars * house.BAR
     rpp = work / "track.rpp"
     rpp.write_text(desk.project(folders, bpm=float(house.BPM), seconds=seconds, out=work, tail=forever.POST_S,
@@ -1345,7 +1354,7 @@ def _perform(sheet: Sheet) -> dict:
                       "a patch that ships with it), MuseScore Studio's Muse Sounds (Muse Group) "
                       "MckAudio's TR-8 drum-machine recordings (CC0) and, in some songs, Karoryfer's and others' recordings (CC0) in the sfizz "
                       "sampler, put together by studio.club.")
-    found = house.measure(meta, parts)
+    found = house.measure(meta, parts, lead=[(note.start, note.length, note.pitch) for part in sheet.parts.get("lead", {}).values() for note in part.notes])
     if hold:
         found["calm rise held"] = hold                   # (dB: its rises' bass, chords and lead under the moment they lead to, CALM_RISE_UNDER)
     if "lead" in parts and sheet.parts.get("lead") and not about["calm"]:

@@ -1091,10 +1091,30 @@ class Tune:
         self.first = a + self._moved(a2, 32) + self._moved(b, 64) + self._moved(a3, 96)
         self.second = self._moved(self._answer(a, 8), 128) + self._moved(second_a2, 160) + self._moved(second_b, 192) + self._moved(a4, 224)
         self.notes = self.first + self.second
+        # Each of the first four phrases as it is made over other bars (`phrase`): the idea there (a riff's cell on those chords' own notes, a singing hook answered), the other phrase answered there, the
+        # idea there brought to rest.
+        there = (lambda bar: self._spelt(hook, self.cell, bar)) if riff and RIFF_CELLS else (lambda bar: self._answer(a, bar))
+        self.over = (there, there, lambda bar: self._answer(b, bar), lambda bar: self._close(there(bar), bar))
 
     @staticmethod
     def _moved(notes: list[Tone], by: float) -> list[Tone]:
         return [Tone(note.at + by, note.length, note.degree, note.loud, note.voice) for note in notes]
+
+    def phrase(self, index: int, bar: int) -> list[Tone]:
+        """One of the tune's first four phrases of two bars (0 the idea, 1 its answer, 2 the other phrase, 3 the idea closing), for the two bars from `bar` of a section, counted from its own beginning.
+        Where those bars have the chords the phrase was written over it is the phrase as the tune has it. Where they have others it is made for them as the tune made it (`over`): a singing hook answered
+        there (`_answer`), a riff's cell on those chords' own notes, a hard song's riff on the roots of those bars; the close is that closed there as the tune closes it. Nothing is drawn, and a phrase has the
+        same strokes wherever it is laid.
+
+        (2026-12-04, the audit of the code: a theme laid the tune's phrases one every four bars, so the answer, written over the loop's bars 3 and 4, sounded over its bars 5 and 6, and the close, written over
+        7 and 8, over 1 and 2 or 5 and 6. By rule 3,140 of 4,974 bars of theme lead (63%) sounded over a chord other than their own; written out, all 828 planned takes, a theme's lead was on the chord under
+        it 53% of the time and its strong notes 56%, against 83% and 94% in the drops, and on the loop H1 a hard theme's riff sat a half-step over the sounding root 37% of the time against 3%: Scrap Yard I
+        hammered A sharp over A. An opening's and a close's second statement had the same fault: their lead was 71% and 85% on the chord. Every phrase outside the drops is asked for here, for the bars it is
+        laid on: a theme's lead is now 90% on the chord and its strong notes 97%, an opening's and a close's 89% and 96%, and H1's half-step 8%, the riff's own turn (its drops have it 3% of the time:
+        their second eight bars turn by the octave).)"""
+        if all(self.changes.chord(bar + k) == self.changes.chord(2 * index + k) for k in (0, 1)):
+            return [Tone(note.at - 32 * index, note.length, note.degree, note.loud, note.voice) for note in self.notes if 32 * index <= note.at < 32 * index + 32]
+        return self.over[index](bar)
 
     def _chord(self, bar: int, at: float) -> tuple[int, str]:
         return self.changes.chord(bar + int(at // 16))
@@ -1148,7 +1168,12 @@ class Tune:
             if len(set(cell)) >= 3 and max(cell) - min(cell) >= 2 and all(a != b for a, b in zip(cell, cell[1:])) \
                     and cell[0] != cell[-1]:
                 break
-        out = []
+        self.cell = cell
+        return self._spelt(rhythm, cell, bar)
+
+    def _spelt(self, rhythm: tuple[tuple[int, int], ...], cell: list[int], bar: int) -> list[Tone]:
+        """A riff's cell said over its rhythm on the chords of the two bars from `bar` (`_riff_cell`)."""
+        out, size = [], len(cell)
         for index, (at, length) in enumerate(rhythm):
             chord = self._chord(bar, at)
             tones = [degree for degree in range(self.low - 3, self.high + 4) if self.changes.within(chord, degree)]
@@ -1183,6 +1208,8 @@ class Tune:
         a3 = [note for note in said((shapes[0], shapes[0]), 6, 0, moves) if note.at < 24]
         octave = tuple(7 if each == 1 else each for each in moves)
         self.idea = a
+        self.over = (lambda bar: said((shapes[0], shapes[0]), bar, 0, moves), lambda bar: said((shapes[0], shapes[1]), bar, 0, moves[::-1]), lambda bar: said((shapes[2], shapes[2]), bar, lift, moves),
+                     lambda bar: [note for note in said((shapes[0], shapes[0]), bar, 0, moves) if note.at < 24])          # (`phrase`: the same four on the roots of other bars)
         self.first = a + self._moved(turned, 32) + self._moved(b, 64) + self._moved(a3, 96)
         self.second = (self._moved(said((shapes[0], shapes[0]), 8, 0, octave), 128) + self._moved(said((shapes[0], shapes[1]), 10, 0, octave[::-1]), 160)
                        + self._moved(said((shapes[2], shapes[1]), 12, lift, octave), 192) + self._moved([note for note in said((shapes[0], shapes[0]), 14, 0, octave) if note.at < 24], 224))
@@ -1209,7 +1236,10 @@ class Tune:
                 if 10 <= sum(on) <= 13 and not any(not on[k] and not on[k + 1] and not on[k + 2] for k in range(14)):
                     break
             drawn = [0] + rng.choices((0, 7, 1, 2, -1, 4, -3), weights=(9, 4, 2, 2, 2, 1, 1), k=15)
-            slid, struck = set(rng.sample([k for k in range(15) if on[k] and on[k + 1]], 4)), {0} | set(rng.sample(range(1, 16), 4))
+            # (2026-12-04, the audit of the code: ten strokes of the sixteen with every gap between them a single step have three pairs of neighbours and no more, and four were asked of them: 11 of
+            # 4,000 numbers raised, so that a new "line" song could fail to be written. Such a riff slides between all three; every other number draws what it drew.)
+            beside = [k for k in range(15) if on[k] and on[k + 1]]
+            slid, struck = set(rng.sample(beside, min(4, len(beside)))), {0} | set(rng.sample(range(1, 16), 4))
 
             def turned(steps: list[int], where: tuple[int, ...]) -> list[int]:
                 return [rng.choice([each for each in (0, 7, 1, 2, -1, 4) if each != step]) if k in where and k else step for k, step in enumerate(steps)]
@@ -1230,6 +1260,7 @@ class Tune:
             plain, changed = (said((drawn, drawn), 0, 0), said((drawn, ends), 2, 0)), (said((again, again), 8, 0), said((again, high), 10, 0))
             middle, middle2 = said((drawn, ends), 4, lift), said((high, ends), 12, lift)
             last, last2 = said((drawn, drawn), 6, 0), said((again, again), 14, 0)
+            over = (lambda bar: said((drawn, drawn), bar, 0), lambda bar: said((drawn, ends), bar, 0), lambda bar: said((drawn, ends), bar, lift), lambda bar: said((drawn, drawn), bar, 0))
         elif hook == "odd":
             cells = rng.sample(ODDS, 2)
             moved = rng.choice(((0, 1), (0, 2), (0, -1), (7, 0), (2, 1)))
@@ -1247,6 +1278,7 @@ class Tune:
             plain, changed = (said(cells[0], 0, 0, moved), said(cells[0], 2, 0, moved[::-1])), (said(cells[0], 8, 0, (moved[0], 7)), said(cells[0], 10, 0, (7, moved[1])))
             middle, middle2 = said(cells[1], 4, lift, moved), said(cells[1], 12, lift, (moved[0], 7))
             last, last2 = said(cells[0], 6, 0, moved), said(cells[0], 14, 0, (moved[0], 7))
+            over = (lambda bar: said(cells[0], bar, 0, moved), lambda bar: said(cells[0], bar, 0, moved[::-1]), lambda bar: said(cells[1], bar, lift, moved), lambda bar: said(cells[0], bar, 0, moved))
         else:
             # Strokes written out: (sixteenth, how long, where over the root, whose).
             def written(kind: int, way: int) -> list[tuple[float, float, int, int]]:
@@ -1281,8 +1313,10 @@ class Tune:
             plain, changed = (said(one, way, 0, 0), said(one, other if hook == "call" else way, 2, 0, end=end)), (said(one, way, 8, 0, turn=leap, end=-end), said(one, other, 10, 0, end=end))
             middle, middle2 = said(two, other, 4, lift), said(two, way, 12, lift, end=end)
             last, last2 = said(one, way, 6, 0), said(one, way, 14, 0, turn=leap)
+            over = (lambda bar: said(one, way, bar, 0), lambda bar: said(one, other if hook == "call" else way, bar, 0, end=end), lambda bar: said(two, other, bar, lift), lambda bar: said(one, way, bar, 0))
         breath = lambda notes: [Tone(note.at, min(note.length, 24 - note.at), note.degree, note.loud, note.voice) for note in notes if note.at < 24]      # noqa: E731
         self.idea = plain[0]
+        self.over = over[:3] + (lambda bar: breath(over[3](bar)),)          # (`phrase`: the same four on the roots of other bars)
         self.first = plain[0] + self._moved(plain[1], 32) + self._moved(middle, 64) + self._moved(breath(last), 96)
         self.second = self._moved(changed[0], 128) + self._moved(changed[1], 160) + self._moved(middle2, 192) + self._moved(breath(last2), 224)
         self.notes = self.first + self.second
@@ -2023,11 +2057,13 @@ class Take:
         def cut(notes: list[Tone], first: float, last: float) -> list[Tone]:
             return [Tone(note.at - first, note.length, note.degree, note.loud, note.voice) for note in notes if first <= note.at < last]
 
+        # (2026-12-04: outside the drops a phrase is laid two bars in every four, and the loop goes round under it: each is asked of the tune for the bars it is laid on, `Tune.phrase`, where it was cut
+        # from the tune as written for other bars of the loop. When the lead speaks, how long and how hard is as it was, and so is every draw: its notes are other notes where the chords were not its own.)
         for story, first, count in self.sections:
             if story == "open":
                 # The end of the idea, far away, once or twice.
-                ending = cut(tune.idea, 16, 32)
                 for inside in range(count // 2 + 2, count, 4):
+                    ending = cut(tune.phrase(0, inside - 2), 16, 32)
                     say(ending[-3:] if len(ending) >= 3 else ending, first + inside - 1, soft, 0.22, 0.3)
             elif story == "theme":
                 # The hook, stated and left; then answered.
@@ -2036,9 +2072,9 @@ class Take:
                     # The first half sings too, softly under the groove: the tune's opening phrases in their order, one
                     # every four bars from the fifth, so that the theme is a tune and not a groove waiting for one.
                     for index, inside in enumerate(range(4, half - 1, 4)):
-                        say(cut(tune.notes, 32 * (index % 4), 32 * (index % 4) + 32), first + inside, soft, 0.34, 0.5)
+                        say(tune.phrase(index % 4, inside), first + inside, soft, 0.34, 0.5)
                 for index, inside in enumerate(range(half, count - 1, 4)):
-                    hook = cut(tune.notes, 32 * (index % 2), 32 * (index % 2) + 32) if index < 2 else cut(tune.notes, 96, 128)
+                    hook = tune.phrase(index if index < 2 else 3, inside)          # (stated, answered, and then brought to rest as often as there is room)
                     if THEME_MAIN and self.scene and fam.name in LATER and not fam.hard:
                         along = (inside - half) / max(count - half, 1)
                         say([note for note in hook if not note.voice], first + inside, main, 0.4 + 0.12 * along, 0.34 + 0.22 * along)
@@ -2095,7 +2131,7 @@ class Take:
                         say(notes, first + inside, main, 0.26, 0.9, shift=7 if doubled == "octave" else 2)
             else:
                 for index, inside in enumerate(range(0, max(count // 2, 2), 4)):
-                    say(tune.idea, first + inside, soft, 0.34 - 0.1 * index, 0.5)
+                    say(tune.phrase(0, inside), first + inside, soft, 0.34 - 0.1 * index, 0.5)
         out = synth.echo(out, 3 * STEP, 4 * STEP, feedback=0.34, mix=0.24)
         if isinstance(main, Patch) and main.voices > 1:
             out = synth.chorus(out, mix=0.25)
@@ -2328,10 +2364,73 @@ def master_gains(parts: dict[str, np.ndarray], first: int, last: int) -> tuple[f
 # ---------------------------------------------------------------------------------------------
 # Checking what was made, since nobody is listening
 # ---------------------------------------------------------------------------------------------
-def measure(meta: dict[str, Any], parts: dict[str, np.ndarray]) -> dict[str, Any]:
+# (2026-12-04, the audit of the code.) A lead against its chords. `measure` heard whether the last drop was in the key and nothing else of the notes, and a lead can be in the key and over the wrong chord:
+# for as long as a theme's phrases were laid over other bars of the loop than their own (`Tune.phrase`) no check said so. A part of the story is held to the take's own drops, where the tune is said over
+# the chords it was written for: no more than LEAD_UNDER under the least of their two-bar phrases, where it has LEAD_BEATS of lead or more (an opening's few notes are left to the tests). On the writer's own notes,
+# of the 824 planned takes with a theme to judge, 203 had it further under than that as themes were laid, 107 of them by ten points more, and 9 a close; none has now, and the nearest is a theme 18 points
+# under (White Noise III, whose drops leave out the phrase its theme answers with, a step over the root all through). It is the gross fault that is said here; the tests hold every phrase and every part
+# of the story to its chords (tests/test_mend_house.py).
+LEAD_UNDER, LEAD_BEATS = 0.25, 8.0
+
+
+def lead_fit(fam: Family, sections: list[tuple[str, int, int]], notes: list[tuple[float, float, float]]) -> dict[str, dict[str, Any]]:
+    """How much of a lead is on the chord that sounds under it, part of the story by part. `notes`: (beat, beats long, MIDI note) of every note of every voice of it, as a sheet has them; `sections`:
+    (story, first bar, bars). For each part of the story that has any: how many beats of lead it has (`beats`), the share of them on a note of their bar's chord (`on`), the same of its strong notes alone,
+    those on a bar's first and third beats and those a beat long (`strong`, None where it has none), and whether it is one note said over and over (`pedal`: a hard song's rise hammers one, and that is not
+    a phrase over chords). The drops have `least` besides: the least `on` of the eight two-bar phrases of the tune as they come round there."""
+    changes = Changes(fam)
+    tally: dict[str, dict[str, float]] = {}
+    said: dict[str, set[int]] = {}
+    phrases: dict[int, list[float]] = {}
+    for beat, length, pitch in notes:
+        at = 4.0 * beat + 0.3                          # (in sixteenths: a stroke swung late or played a hair early is still its own sixteenth's)
+        bar, step = int(at // 16), int(at % 16)
+        section = next(((story, first) for story, first, count in sections if first <= bar < first + count), None)
+        if section is None:
+            continue
+        story, first = section
+        chord = changes.chord(bar - first)
+        note = int(round(pitch)) % 12
+        on = note in {changes.pitch(chord[0] + each, 0) % 12 for each in COLOURS[chord[1]]}
+        steps = max(4.0 * length, 0.25)
+        mine = tally.setdefault(story, {"all": 0.0, "on": 0.0, "strong": 0.0, "strong on": 0.0})
+        mine["all"] += steps
+        mine["on"] += steps * on
+        if step % 8 == 0 or steps >= 3.5:
+            mine["strong"] += steps
+            mine["strong on"] += steps * on
+        said.setdefault(story, set()).add(note)
+        if story == "moment":
+            two = phrases.setdefault(((bar - first) // 2) % 8, [0.0, 0.0])
+            two[0] += steps * on
+            two[1] += steps
+    out: dict[str, dict[str, Any]] = {story: {"beats": mine["all"] / 4.0, "on": mine["on"] / mine["all"], "strong": mine["strong on"] / mine["strong"] if mine["strong"] else None,
+                                             "pedal": len(said[story]) == 1} for story, mine in tally.items()}
+    if "moment" in out:
+        out["moment"]["least"] = min(on / whole for on, whole in phrases.values())
+    return out
+
+
+def lead_problems(meta: dict[str, Any], lead: list[tuple[float, float, float]]) -> tuple[dict[str, float], list[str]]:
+    """A track's lead held to its chords (`lead_fit`; `meta` as `Take.meta` has it): how much of it is on them in each part of the story, and what is wrong: a part that is more than LEAD_UNDER under
+    the least of the drops' own phrases."""
+    laid, bars = [], 0
+    for section in meta["sections"]:
+        laid.append((section["story"], bars, section["bars"]))
+        bars += section["bars"]
+    fit = lead_fit(family(meta["family"]), laid, lead)
+    least = fit.get("moment", {}).get("least")
+    problems = ["the lead is off its chords in the %s: %.0f%% of it on the chord under it, and the least of its drops' phrases %.0f%%" % (story, each["on"] * 100, least * 100)
+                for story, each in fit.items() if least is not None and story != "moment" and not each["pedal"] and each["beats"] >= LEAD_BEATS and each["on"] < least - LEAD_UNDER]
+    return {story: round(each["on"], 3) for story, each in fit.items()}, problems
+
+
+def measure(meta: dict[str, Any], parts: dict[str, np.ndarray], lead: list[tuple[float, float, float]] | None = None) -> dict[str, Any]:
     """What a track measures as: how loud each part of the story is, whether anything clips,
     whether the kick is on the beat, whether the bass is in tune and everything is in the key,
-    and whether the bass has its lows and the drums their highs. `problems` lists what is wrong."""
+    and whether the bass has its lows and the drums their highs. `problems` lists what is wrong.
+    With the lead's written notes (`lead`: beat, beats long, MIDI note), whether it is on its chords
+    in every part of the story that has it (`lead_fit`)."""
     bar = meta["bar_frames"]
     edges, bars = [0], 0
     for section in meta["sections"]:
@@ -2390,6 +2489,9 @@ def measure(meta: dict[str, Any], parts: dict[str, np.ndarray]) -> dict[str, Any
         problems.append("the bass has more above 200 Hz than below")
     if highs < -40.0 and meta["role"] not in ("ember", "camp"):
         problems.append("the drums have no top")
+    if lead:
+        found["lead_on_chord"], off = lead_problems(meta, lead)
+        problems += off
     found["problems"] = problems
     return found
 

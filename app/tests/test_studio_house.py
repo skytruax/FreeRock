@@ -409,9 +409,15 @@ def test_the_dark_calm_songs_are_played_by_the_acts_that_are_not_sweet():
         assert fam.role in house.CALM_ROLES and not fam.light and name in house.GRIM
         assert {club.act_of(fam, take) for take in (1, 2)} <= set(after) and club.act_of(fam, 1) != club.act_of(fam, 2)
         assert club.write(name, 1).about["sounds"] == club.act_of(fam, 1)
-    # ...and a calm song's desk is not a hard one's: its act's drive is the drums' and the bass's alone.
-    heard = club.heard_from(club.write("night-13", 1))
-    assert heard.drive == 0.0 and set(sounds.HOUSE_HARD) >= {"house keys ash", "house pad breath", "house bass tube"}
+    # ...and a calm song's desk is not a hard one's: its act's drive is the drums' and the bass's alone. (2026-12-04, the audit of the code: this read the drive of a `Heard` made from the sheet, which is 0
+    # for any song, and of a song whose act has none, night-13's, while the desk lifted a driven act's calm song's chords and lead as a hard one's. What is on each channel's folder is asked of the desk
+    # itself, `club.bus_of`, for a calm song a driven act plays.)
+    about = club.write("night-12", 1).about
+    undriven = dict(about, sounds="")
+    assert about["calm"] and club.ACTS[about["sounds"]].drive > 0.0
+    assert club.bus_of("lead", about) == club.bus_of("lead", undriven) and club.bus_of("rhythm", about) == club.bus_of("rhythm", undriven)
+    assert club.bus_of("drums", about) != club.bus_of("drums", undriven) and club.bus_of("bass", about) != club.bus_of("bass", undriven)
+    assert set(sounds.HOUSE_HARD) >= {"house keys ash", "house pad breath", "house bass tube"}
 
 
 def test_the_later_hard_songs_have_shapes_and_cells_of_their_own():
