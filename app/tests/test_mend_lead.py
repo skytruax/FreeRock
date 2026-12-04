@@ -284,7 +284,7 @@ def test_a_run_keeps_out_of_the_lowest_notes_of_its_players_range():
     assert checked >= 4
 
 
-def test_a_low_characters_voice_sung_an_octave_down_takes_its_run_with_it():
+def test_a_low_characters_voice_sung_an_octave_down_takes_its_run_with_it(monkeypatch):
     # A low character's voice whose tune sits at A4 or over is sung an octave down once the take is written (`sing_low`), where all but a
     # few of its notes can go. Run a sixth under where its tune begins, the run's lowest notes could not go: where they were more than a
     # few the whole voice stayed an octave up through the song (27 voices over takes 1 and 2 of every eighth family), and where they were
@@ -292,13 +292,28 @@ def test_a_low_characters_voice_sung_an_octave_down_takes_its_run_with_it():
     # does not; 1 and 2 as it was). The run goes down with the tune or is not sung: it comes to rest under the tune's first note an
     # octave down, all of it, or the player waits for the tune (the choir of haunted-requiem-4, its tune beginning at D3, in the lowest
     # minor third of the choir's range).
+    # (That the voice is sung an octave down is read from sing_low as it does it: every note of the voice that can go goes down an
+    # octave. Its middle afterwards is no witness: sing_low moves a voice once, and one whose middle was over A5 is still over A4 an
+    # octave down, as the mended tunes, 2026-12-04, have coast-tide-cave-4's violins: B-flat 5, now B-flat 4.)
+    seen: dict = {}
+    plain = orchestra.Take.sing_low
+
+    def watched(self) -> None:
+        voice = self.voices["lead"][seen["tag"]]
+        low = orchestra.INSTRUMENTS[voice.instrument].low
+        was = [note.pitch for note in voice.notes]
+        plain(self)
+        now = [note.pitch for note in voice.notes]
+        seen["down"] = now != was and now == [pitch - 12 if pitch - 12 >= low else pitch for pitch in was]
+
+    monkeypatch.setattr(orchestra.Take, "sing_low", watched)
     landed = 0
     for name, number, tag in (("haunted-requiem-4", 1, "choir"), ("frozen-ice-fields-4", 2, "violins slow"), ("coast-tide-cave-4", 2, "violins slow"),
                               ("marsh-fever-swamp-2", 1, "clarinet"), ("frozen-hoarfrost-host-3", 2, "brass")):
+        seen.update(tag=tag, down=False)
         take = orchestra.Take(family_called(name), number)
         voice = take.voices["lead"][tag]
-        pitches = sorted(note.pitch for note in voice.notes)
-        assert take.ch.low and pitches[len(pitches) // 2] < orchestra.LOW_TOP, (name, tag, pitches[len(pitches) // 2])
+        assert take.ch.low and seen["down"], (name, tag)
         for section, first, last, key, under in parts(take):
             if section.sings not in ("build", "climb"):
                 continue
