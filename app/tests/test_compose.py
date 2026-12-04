@@ -204,3 +204,207 @@ def test_every_planned_dark_family_writes_its_material(planned):
     for fam in planned[::5]:
         made = song.Material(fam, 1)
         assert made.first.notes and made.second.notes, fam.name
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Whole takes: the form, the players, the rhythm section (what the composer writes, before the desk stacks on it)
+# ---------------------------------------------------------------------------------------------------------------------
+from freerock.studio import muse, sounds  # noqa: E402
+from freerock.studio.compose import arrange  # noqa: E402
+from freerock.studio.compose.cast import reach  # noqa: E402
+from freerock.studio.orchestra import KITS, SETS, band_of  # noqa: E402
+
+TUNE_ROLES = ("tune", "solo", "echo")
+FIVE = {"tune": "tune", "solo": "tune", "echo": "tune", "double": "tune", "counter": "counter", "pad": "harmony", "figure": "harmony",
+        "riff": "harmony", "alone": "harmony", "bass": "bass", "drums": "drums"}
+
+
+@pytest.fixture(scope="module")
+def songs(sample):
+    """Half the sample, each written whole by the composer."""
+    return [(fam, arrange.Song(fam, 1)) for fam in sample[::2]]
+
+
+def voices_of(song, roles):
+    return [(channel, name, voice) for (channel, name), role in song.roles.items() if role in roles
+            for voice in [song.voices[channel][name]] if voice.notes]
+
+
+def sounding_together(a, b, least=0.25):
+    return min(a.start + a.length, b.start + b.length) - max(a.start, b.start) >= least - EPS
+
+
+def test_every_player_is_playable_and_every_note_in_its_range(songs):
+    for fam, song in songs:
+        for channel, parts in song.voices.items():
+            for name, voice in parts.items():
+                if not voice.notes:
+                    continue
+                if voice.drums:
+                    assert voice.instrument.startswith("kit ") and voice.instrument[4:] in KITS, (fam.name, name)
+                    continue
+                assert voice.instrument in sounds.SOUNDS or voice.instrument in muse.PARTS, (fam.name, name, voice.instrument)
+                inst = reach(voice.instrument, voice.instrument)
+                assert all(inst.low <= note.pitch <= inst.high for note in voice.notes), (fam.name, name)
+
+
+def test_no_note_of_a_line_is_moved_an_octave_by_itself(songs):
+    """A line moves by octaves only as a whole phrase: inside a phrase (no breath of a beat), no move of an octave or more."""
+    for fam, song in songs:
+        for channel, name, voice in voices_of(song, ("tune", "double", "counter", "solo", "echo")):
+            notes = sorted(voice.notes, key=lambda note: note.start)
+            for a, b in zip(notes, notes[1:]):
+                if b.start - (a.start + a.length) < 1.0:
+                    assert abs(b.pitch - a.pitch) < 12, (fam.name, name, a.start)
+
+
+def test_whoever_doubles_the_tune_sounds_its_pitch_class_on_every_note_they_begin_together(songs):
+    together = 0
+    for fam, song in songs:
+        sung = [note for _, _, voice in voices_of(song, ("tune",)) for note in voice.notes]
+        starts = {}
+        for note in sung:
+            starts.setdefault(round(note.start, 3), set()).add(note.pitch % 12)
+        for channel, name, voice in voices_of(song, ("double",)):
+            for note in voice.notes:
+                classes = starts.get(round(note.start, 3))
+                if classes:
+                    together += 1
+                    assert note.pitch % 12 in classes, (fam.name, name, note.start)
+    assert together > 0
+
+
+def test_the_line_under_the_tune_never_crosses_it_or_rubs_against_a_note_it_holds(songs):
+    for fam, song in songs:
+        sung = [note for _, _, voice in voices_of(song, ("tune",)) for note in voice.notes]
+        for channel, name, voice in voices_of(song, ("counter",)):
+            for note in voice.notes:
+                for other in sung:
+                    if not sounding_together(note, other):
+                        continue
+                    assert note.pitch < other.pitch, (fam.name, name, note.start)
+                    if other.length >= 1.0:
+                        assert (other.pitch - note.pitch) % 12 not in (1, 2, 10, 11), (fam.name, name, note.start)
+
+
+def test_the_tune_is_clear_of_the_harmony_by_a_third(songs):
+    """Wherever the tune sounds, no note of the harmony (the pad, the figure, the riff) sounds within a second of its highest
+    line (the singer, or the double an octave over it): the tune is the highest line, or clear of the harmony by a third."""
+    near = total = 0
+    for fam, song in songs:
+        lines = [note for _, _, voice in voices_of(song, TUNE_ROLES + ("double",)) for note in voice.notes]
+        harmony = [note for _, _, voice in voices_of(song, ("pad", "figure", "riff", "alone")) for note in voice.notes]
+        for note in harmony:
+            over = [other for other in lines if sounding_together(note, other)]
+            if not over:
+                continue
+            top = max(over, key=lambda other: other.pitch)
+            total += 1
+            near += abs(note.pitch - top.pitch) < 3
+    assert total > 0
+    assert near <= 0.01 * total, (near, total)
+
+
+def test_at_the_summit_every_player_has_one_of_the_five_roles(songs):
+    for fam, song in songs:
+        section, first, _, _ = next(each for each in song.spans if each[0].part == "summit")
+        last = first + section.bars * song.beats
+        lines = {"counter": set(), "bass": set()}
+        for (channel, name), role in song.roles.items():
+            voice = song.voices[channel][name]
+            if not any(first - EPS <= note.start < last - EPS for note in voice.notes):
+                continue
+            assert role in FIVE, (fam.name, name, role)
+            if FIVE[role] in lines:
+                lines[FIVE[role]].add(name)
+        assert len(lines["counter"]) <= 1 and len(lines["bass"]) == 1, (fam.name, lines)
+
+
+def test_the_kick_and_the_bass_strike_together(songs):
+    """Every stroke of the kick in a bar the bass plays in has a note of the bass beginning with it."""
+    for fam, song in songs:
+        kit = song.voices["drums"].get("kit")
+        if kit is None:
+            continue
+        strokes = KITS[kit.instrument[4:]]
+        boom = strokes["boom"]
+        if sum(1 for note in strokes.values() if note == boom) > 1:
+            continue                                   # (a kit whose bass drum shares its note with another drum: the hands')
+        bass = [note for voice in song.voices["bass"].values() for note in voice.notes]
+        bars = {int(note.start / song.beats + EPS) for note in bass}
+        for stroke in kit.notes:
+            if stroke.pitch != boom or int(stroke.start / song.beats + EPS) not in bars:
+                continue
+            assert any(abs(note.start - stroke.start) < 0.02 for note in bass), (fam.name, stroke.start)
+
+
+def test_the_last_sung_note_is_the_key_note_or_its_fifth_held_and_then_silence(songs):
+    for fam, song in songs:
+        section, first, key, chords = song.spans[-1]
+        sung = sorted((note for _, _, voice in voices_of(song, TUNE_ROLES) for note in voice.notes if note.start >= first - EPS),
+                      key=lambda note: note.start)
+        assert sung, fam.name
+        last = sung[-1]
+        assert (last.pitch - key.tonic) % 12 in (0, 7), (fam.name, last.pitch)
+        assert last.length >= 0.9 * min(song.beats, 2.0), fam.name
+        later = [note for parts in song.voices.values() for voice in parts.values() for note in voice.notes if note.start > last.start + 0.01]
+        assert not later, (fam.name, later[:3])
+
+
+def test_no_section_ends_in_the_middle_of_a_phrase(songs):
+    """In every section the tune sings in, its last note there is a note of the chord of a beat or more (or comes before a
+    breath of a beat), and no note of the tune runs over into the next section."""
+    for fam, song in songs:
+        sung = sorted((note for _, _, voice in voices_of(song, TUNE_ROLES) for note in voice.notes), key=lambda note: note.start)
+        for section, first, key, chords in song.spans:
+            last = first + section.bars * song.beats
+            inside = [note for note in sung if first - EPS <= note.start < last - EPS]
+            if not inside:
+                continue
+            end = inside[-1]
+            assert end.start + end.length <= last + 0.05, (fam.name, section.part)
+            chord = chords[min(int((end.start - first) / song.beats + EPS), len(chords) - 1)]
+            on = end.pitch % 12 in {key.pitch(step % 7, 60, chord) % 12 for step in chord.steps}
+            assert on and (end.length >= 0.9 or last - (end.start + end.length) >= 1.0 - EPS), (fam.name, section.part, end.start)
+
+
+def test_a_band_or_a_company_plays_its_own_instruments(songs):
+    """Where a band or a company plays the family, the composer wrote for what it plays: nothing is left for build.write to
+    give over to another instrument."""
+    checked = 0
+    for fam, song in songs:
+        band = band_of(fam, 1)
+        if not band:
+            continue
+        checked += 1
+        for channel, parts in song.voices.items():
+            for name, voice in parts.items():
+                if voice.notes:
+                    own = set(SETS[band].values())
+                    assert voice.instrument in own or voice.instrument not in SETS[band] or voice.instrument == "guitar", (fam.name, name)
+    assert checked > 0
+
+
+def test_the_same_take_writes_the_same_sheet(sample):
+    fam = sample[0]
+    once, again = build.write(fam, 1).to_dict(), build.write(fam, 1).to_dict()
+    once.pop("history"), again.pop("history")
+    assert once == again
+
+
+def test_build_write_says_which_writer_wrote_the_sheet(sample, monkeypatch):
+    fam = sample[1]
+    assert build.write(fam, 1).about["writer"] == {"name": "compose", "edition": arrange.EDITION}
+    monkeypatch.setenv("FREEROCK_COMPOSER", "take")
+    assert build.write(fam, 1).about["writer"] == {"name": "take", "edition": 0}
+    monkeypatch.setenv("FREEROCK_COMPOSER", "nobody")
+    with pytest.raises(ValueError):
+        build.write(fam, 1)
+
+
+def test_every_planned_dark_family_writes_a_whole_take(planned):
+    """Every tenth planned family in a dark mode and an allowed metre, take 1, written whole (the whole pass is about ten
+    minutes on one core; the material of every fifth is written above)."""
+    for fam in planned[::10]:
+        song = arrange.Song(fam, 1)
+        assert song.voices["lead"] and song.voices["bass"], fam.name

@@ -15,6 +15,7 @@ A take that is staged already is left alone, so the command can be stopped and r
 from __future__ import annotations
 
 import argparse
+import os
 import random
 import sys
 import time
@@ -492,13 +493,38 @@ def stage(fam: Family, take: int) -> dict:
     return perform(revised or write(fam, take))
 
 
+# Which writer writes a take's first draft (2026-12-04: "we only want new fixed shit, so either fix it or start over"):
+# "compose", the composer written afresh that day (studio.compose: material first, then form, then the players), or
+# "take", the writer before it (orchestra.Take), kept so that the two can be put side by side. FREEROCK_COMPOSER in the
+# environment chooses the other for a run. A sheet says which wrote it and which edition (`about["writer"]`); a sheet
+# already written is never written again by this.
+COMPOSER = "compose"
+COMPOSERS = ("compose", "take")
+
+
+def composer() -> str:
+    """The writer this run writes with (COMPOSER, or FREEROCK_COMPOSER where it is set)."""
+    chosen = os.environ.get("FREEROCK_COMPOSER", COMPOSER)
+    if chosen not in COMPOSERS:
+        raise ValueError("FREEROCK_COMPOSER is %r; the writers are %s" % (chosen, ", ".join(COMPOSERS)))
+    return chosen
+
+
 def write(fam: Family, take: int) -> Sheet:
     """A take's music sheet, its first draft (2026-11-18: "the music sheet should be a separate concept and asset for
-    every track, and updating it should be the golden rule"): the family's take as the writer writes it (orchestra.Take,
-    its effect marks with it), what the desk stacks on it where the story calls for more, every part played as a player
-    plays it (a few milliseconds early or late), and the strokes the other channels give way under."""
+    every track, and updating it should be the golden rule"): the family's take as the writer writes it (`composer`:
+    studio.compose, or orchestra.Take; its effect marks with it), what the desk stacks on it where the story calls for
+    more, every part played as a player plays it (a few milliseconds early or late), and the strokes the other channels
+    give way under."""
     character = fam.character
-    written = Take(fam, take)
+    by = composer()
+    if by == "compose":
+        from . import compose
+        written = compose.write(fam, take)
+        writer = {"name": compose.NAME, "edition": compose.EDITION}
+    else:
+        written = Take(fam, take)
+        writer = {"name": "take", "edition": 0}
     rng = random.Random(fam.seed * 31 + take)
     bar_frames = fam.beats * 60.0 / fam.bpm * RATE
     edges, bars = [0], 0
@@ -596,12 +622,14 @@ def write(fam: Family, take: int) -> Sheet:
     band = band_of(fam, take)
     if band:
         # The band's own instruments play what the writer names (orchestra.BANDS): the notes are the writer's, the sound the band's.
+        # (The composer chose among the band's own instruments and wrote for them, with their ranges: nothing is given over.)
         lent = band in STRUMS and borrowed(fam)
         for channel in CHANNELS:
             for voice in written.voices[channel].values():
-                if lent:
-                    borrow(band, channel, voice, fam.seed + take)
-                given(band, voice, low=channel == "bass")
+                if by == "take":
+                    if lent:
+                        borrow(band, channel, voice, fam.seed + take)
+                    given(band, voice, low=channel == "bass")
                 if channel in ("lead", "rhythm"):
                     held(voice)
     form, first_bar = [], 0
@@ -616,15 +644,19 @@ def write(fam: Family, take: int) -> Sheet:
     about = {"character": character.name, "role": character.role, "kinds": list(character.kinds), "serves": list(character.serves),
              "light": character.light, "weight": character.weight, "band": character.band, "hall": list(character.hall),
              "metre": fam.metre, "seed": fam.seed, "tonic": fam.key.name, "settings": list(settings_of(character)),
-             "sounds": band, "shape": character.form, "soft war": written.soft_war, "ducks under": [list(stroke) for stroke in strokes]}
+             "sounds": band, "shape": character.form, "soft war": written.soft_war, "ducks under": [list(stroke) for stroke in strokes],
+             "writer": writer}
     sheet = Sheet(style=character.style, family=fam.name, take=take, title=fam.title, tempo=fam.bpm, beats=fam.beats, form=form,
                   parts=written.voices, about=about)
-    # A slow song of the orchestra's own with no lead voice over G4 has its tune given to the violins (orchestra.lift_low_tune).
-    lifted = orchestra.lift_low_tune(sheet, fam, take)
-    # Every other take of a guitar-led Knight Rock family of the house's own has its tune on the fiddle (orchestra.fiddle_turn).
-    turned = orchestra.fiddle_turn(sheet, fam, take)
-    sheet.revised("the first draft", "written by the studio's writer as %s (%s), and stacked on by its desk%s%s" % (
-        character.name, fam.metre, "; %s (orchestra.LOW_SLOW_SINGER)" % lifted if lifted else "",
+    lifted = turned = ""
+    if by == "take":
+        # A slow song of the orchestra's own with no lead voice over G4 has its tune given to the violins (orchestra.lift_low_tune).
+        lifted = orchestra.lift_low_tune(sheet, fam, take)
+        # Every other take of a guitar-led Knight Rock family of the house's own has its tune on the fiddle (orchestra.fiddle_turn).
+        turned = orchestra.fiddle_turn(sheet, fam, take)
+    who = "the studio's composer (studio.compose, edition %d)" % writer["edition"] if by == "compose" else "the studio's writer"
+    sheet.revised("the first draft", "written by %s as %s (%s), and stacked on by its desk%s%s" % (
+        who, character.name, fam.metre, "; %s (orchestra.LOW_SLOW_SINGER)" % lifted if lifted else "",
         "; %s (orchestra.GUITAR_TURN)" % turned if turned else ""), by="the writer")
     return sheet
 

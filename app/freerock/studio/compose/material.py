@@ -14,8 +14,8 @@ THE MOTIF is a rhythm of one unit (a bar; two where the bars are short) with a s
 from the root of the chord under each bar. Every chord of the changes is three notes a third apart over its root, so the
 same shape said over another chord keeps every one of its resting notes on that chord, and its passing notes passing: the
 motif in sequence is the motif, interval for interval, and not a new tune (the old writer's motif was rebuilt note by note
-on each chord, and its third bar kept its first bar's intervals in 23 themes of 100). A motif has one leap, a third to a
-sixth, left by step the other way where anything follows it, and a long note.
+on each chord, and its third bar kept its first bar's intervals in 23 themes of 100). A motif has at most one leap (a
+fourth to a sixth), filled in by a step the other way inside it, a skip of a third or two besides, and a long note.
 
 A THEME is a period of eight units:
 
@@ -23,8 +23,8 @@ A THEME is a period of eight units:
 
 The answer moves against the motif and ends on a long note. The half close is a long note of the chord that is not the
 key note, then a rest. The second half begins with the motif again, goes to the one highest note of the theme (on a note
-of a beat or more, in its sixth unit), and the drive comes down by step (or from the fifth) to the key note on the first
-beat of the last bar, held, and then a rest. The whole lies within a tenth. `faults` says what a tune does wrong against
+of a beat or more, in its sixth unit), and the drive comes down to a step or a third from the key note (or to its fifth),
+which it reaches on the first beat of the last bar, held, and then a rest. The whole lies within a tenth. `faults` says what a tune does wrong against
 these rules; the writer draws periods until it has a number with no fault and keeps the most singable (`singable`):
 mostly steps, the motif's leap and few others, few notes said twice running.
 
@@ -806,12 +806,16 @@ def theme(rng: random.Random, chords: list[Chord], scale: tuple[int, ...], metre
 
 
 def plain(theme: Theme) -> list[Note]:
-    """A theme as it is hummed: its quick passing notes off the beat left out, each taken up into the note before it.
-    What a single player has in a song's valley."""
+    """A theme as it is hummed: its quick notes off the beat left out, each taken up into the note before it, except where
+    that would leave a leap wider than a fifth between the notes either side of it. What a single player has in a song's
+    valley."""
+    notes = theme.notes
     out: list[list] = []
-    for start, length, step, weight in theme.notes:
+    for index, (start, length, step, weight) in enumerate(notes):
+        after = notes[index + 1] if index + 1 < len(notes) else None
         short = length < BEAT - EPS and out and abs(out[-1][0] + out[-1][1] - start) < EPS
-        if short and abs(start % theme.beats) > EPS and abs((start % 1.0)) > EPS:
+        off = abs(start % theme.beats) > EPS and abs(start % 1.0) > EPS
+        if short and off and (after is None or abs(after[2] - out[-1][2]) <= 4):
             out[-1][1] += length
         else:
             out.append([start, length, step, weight])
@@ -859,14 +863,16 @@ def counter(theme: Theme, chords: list[Chord], scale: tuple[int, ...], metre: st
         floor = min(note[2] for note in mine)
         chord = chords[bar]
         long_ones = {note[2] % 7 for note in mine if note[1] >= 1.5 - EPS}
-        reach = [step for step in range(floor - 9, floor - 1) if step % 7 in tones(chord) and clear(step, bar * beats, beats)]
+        reach = [step for step in range(floor - 12, floor - 1) if step % 7 in tones(chord) and clear(step, bar * beats, beats)]
         if not reach:
-            reach = [step for step in range(floor - 9, floor - 1) if step % 7 in tones(chord)]
+            reach = [step for step in range(floor - 12, floor - 1) if step % 7 in tones(chord)]
         aim = holds[-1] if holds else floor - 4
         rank = {(chord.root + 2) % 7: 0.0, (chord.root + 4) % 7: 0.8, chord.root % 7: 1.2}
 
         def cost(step: int) -> float:
-            return abs(step - aim) * 0.7 + rank.get(step % 7, 1.0) + (1.5 if step % 7 in long_ones else 0.0)
+            jump = abs(step - aim)
+            return jump * 0.7 + (4.0 if jump >= 5 else 0.0) + rank.get(step % 7, 1.0) + (1.5 if step % 7 in long_ones else 0.0) \
+                + (0.6 if step < floor - 9 else 0.0)
         holds.append(min(reach, key=cost))
     out: list[Note] = []
     for bar in range(bars):
@@ -920,7 +926,22 @@ def counter(theme: Theme, chords: list[Chord], scale: tuple[int, ...], metre: st
         out.append((at, begin - at, here, 0.6))
         for index, step in enumerate(path):
             out.append((begin + index * pulse, pulse, step, 0.64))
-    return _mended([note for note in out if note[1] > EPS], theme, chords, scale, metre)
+    return _breathed(_mended([note for note in out if note[1] > EPS], theme, chords, scale, metre), theme.beats)
+
+
+def _breathed(line: list[Note], beats: float) -> list[Note]:
+    """A line that has to leap an octave or more does it after a breath of a beat (the note before it let go early, or
+    left out where it is too short to lose a beat)."""
+    out: list[Note] = []
+    for note in line:
+        if out and abs(note[2] - out[-1][2]) >= 7 and note[0] - (out[-1][0] + out[-1][1]) < BEAT - EPS:
+            before = out[-1]
+            if before[1] >= 2.0 * BEAT - EPS:
+                out[-1] = (before[0], note[0] - BEAT - before[0], before[2], before[3])
+            else:
+                out.pop()
+        out.append(note)
+    return out
 
 
 def _mended(line: list[Note], theme: Theme, chords: list[Chord], scale, metre: str) -> list[Note]:
@@ -991,11 +1012,12 @@ def counter_faults(theme: Theme, line: list[Note], chords: list[Chord], scale: t
 # Phrases made of a take's material for the other parts of a song: the opening's, the rises', the close's, the solo's
 # ---------------------------------------------------------------------------------------------------------------------
 def phrase(rng: random.Random, theme: Theme, chords: list[Chord], scale, metre: str, near: int, ending, rest: bool = True,
-           tries: int = 24) -> list[Note] | None:
+           drive: bool = False, tries: int = 24) -> list[Note] | None:
     """A phrase of four units made of a theme's own material over `chords` (as many bars as four units have): the motif, its
-    answer, the motif again over its chords, and a last unit coming to a long note that `ending` accepts (a test on the
-    step), then (`rest`) a breath. The opening's pre-echo comes to the fifth of the key; the close's to the key note. None
-    where nothing comes out with no fault."""
+    answer, the motif again over its chords (or, `drive`, the theme's drive to a step or a third from where it ends), and a
+    last unit coming to a long note that `ending` accepts (a test on the step), then (`rest`) a breath. The opening's
+    pre-echo comes to the fifth of the key; the close's drives home to the key note. None where nothing comes out with no
+    fault."""
     beats, unit, motif = theme.beats, theme.unit, theme.motif
     whole = unit * beats
     flags = {kind: resting(cell, beats, metre) for kind, cell in theme.rhythms.items()}
@@ -1010,10 +1032,18 @@ def phrase(rng: random.Random, theme: Theme, chords: list[Chord], scale, metre: 
         if answer is None:
             continue
         notes += answer
-        again = min((place(motif, chords, 2 * whole, beats, notes[-1][2] + 7 * octave) for octave in (-1, 0, 1)),
-                    key=lambda each: abs(each[0][2] - notes[-1][2]))
-        if not _local(again, scale, chords, beats, notes):
-            continue
+        if drive:
+            # (Coming home: the third unit drives to a step or a third from a note `ending` accepts.)
+            goals = [step for step in range(low - 4, high + 5) if ending(step)]
+            again = _walk(rng, theme.rhythms["drive"], resting(theme.rhythms["drive"], beats, metre), chords, beats, 2 * whole, notes, 2,
+                          low - 3, high + 2, -1, scale, last=lambda step: any(1 <= abs(step - goal) <= 2 for goal in goals))
+            if again is None:
+                continue
+        else:
+            again = min((place(motif, chords, 2 * whole, beats, notes[-1][2] + 7 * octave) for octave in (-1, 0, 1)),
+                        key=lambda each: abs(each[0][2] - notes[-1][2]))
+            if not _local(again, scale, chords, beats, notes):
+                continue
         notes += again
         end = _walk(rng, last_cell, last_flags, chords, beats, 3 * whole, notes, 3, low - 2, high + 2, rng.choice((-1, 1)), scale,
                     last=ending)
@@ -1047,7 +1077,8 @@ def rising(rng: random.Random, theme: Theme, chords: list[Chord], scale, metre: 
         units = int(bars * beats / whole + EPS)
         chord = chords[first_bar]
         if units == 0:
-            step = min((each for each in range(height - 3, height + 4) if each % 7 in tones(chord)), key=lambda each: abs(each - height))
+            near_here = notes[-1][2] if notes else height
+            step = min((each for each in range(near_here - 3, near_here + 4) if each % 7 in tones(chord)), key=lambda each: abs(each - near_here))
             notes.append((at, bars * beats * 0.9, step, True))
             continue
         for index in range(units):
@@ -1067,8 +1098,19 @@ def rising(rng: random.Random, theme: Theme, chords: list[Chord], scale, metre: 
                 notes += tail
             else:
                 here_chord = chords[min(int(here / beats + EPS), len(chords) - 1)]
-                step = min((each for each in range(height - 3, height + 4) if each % 7 in tones(here_chord)), key=lambda each: abs(each - height))
+                near_here = notes[-1][2] if notes else height
+                step = min((each for each in range(near_here - 3, near_here + 4) if each % 7 in tones(here_chord)),
+                           key=lambda each: abs(each - near_here))
                 notes.append((here, whole * 0.75, step, True))
+    # Its last unit: a note of the last chord held (the breath before what follows is taken from its end).
+    end = len(chords) * beats
+    last_unit = end - whole
+    notes = [note for note in notes if note[0] < last_unit - EPS]
+    chord = chords[-1]
+    before = notes[-1][2] if notes else height
+    step = min((each for each in range(before - 4, before + 5) if each % 7 in tones(chord) and each <= top), key=lambda each: abs(each - before),
+               default=before)
+    notes.append((last_unit, whole, step, True))
     return [(round(start, 4), length, step, 0.66) for start, length, step, _ in notes]
 
 
