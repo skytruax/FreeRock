@@ -559,13 +559,27 @@ an answer that begins as it did and climbs home.
 - **The spine.** Each bar begins on a chord note aimed at a height from `_HEIGHTS`; the highest
   comes in the sixth bar. The fourth bar and a question's last land on the second or the fifth, an
   answer's last on the key note. No three bars begin on one note; a leap of over four steps costs.
-- **Inside the bar.** In a bar of three notes or more the last leads by step into the next bar. A
-  long note sits on the chord. Strength is 0.62 + 0.3 × height, 0.08 more on the bar's first note.
+- **Inside the bar** (the classical rule, 2026-12-04). A note longer than a beat, and every note on a
+  strong beat (where a group of the metre begins), is a note of the bar's chord. A weak-beat note of a
+  beat or less may lie off the chord only as a passing note or a neighbour, and only the way the motif
+  goes: on where it goes on, back where it turns; otherwise it sits on a chord note. A short last note
+  leads into the next bar by step where it can; a long one is the chord note easiest to reach and to
+  leave. Strength is 0.62 + 0.3 × height, 0.08 more on the bar's first note.
+- **The motif** keeps its first moves wherever its rhythm comes back, and is laid as drawn or upside
+  down, whichever leads its bars nearer the next. A second theme's long notes come first within each
+  group of beats, on the beat.
 - **Tidying.** `orchestra._smoothed` moves a note heard three times running and brings in any leap
-  over an octave; `orchestra._singable` keeps a tune within two octaves.
+  over an octave, onto chord notes only; `orchestra._singable` keeps a tune within two octaves.
+
+*Until 2026-12-04 a bar's last note was forced beside the next bar's first whatever the chord, and only
+then was a long note put on the chord: a fifth of the first themes' long notes, held one and a half to
+two and a half seconds in the slow songs, were off their chord. On take 1 of every second family
+(834): long and strong-beat notes off the chord 0 now; off-chord notes that neither pass nor turn 0;
+the third bar keeps the first's shape in 70% of first themes (45% before); steps 54% of the moves.*
 
 **Variation.** `orchestra.varied` is the theme the second time round: thirds filled with passing
-notes, turns on some long notes. `orchestra.decorated` is the third time round, at the moments: the
+notes, turns on some long notes, every added note on one of the metre's pulses (in 3/4 and 6/8 they
+had fallen between them, 2026-12-04). `orchestra.decorated` is the third time round, at the moments: the
 next note anticipated, a turn round the longest note, passing notes (*at the moments the theme and
 its first variation took turns, so that the third time round was the first again, note for note*).
 The second theme begins high and comes down before it climbs, and is broad where the first is busy

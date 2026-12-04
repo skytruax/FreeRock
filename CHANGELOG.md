@@ -57,6 +57,11 @@ dictated, where it drove the change.
   less than half the time. The bars of the tune quoted in the openings, builds, climbs and closes sit on their chords and end on them
   (a fragment had ended off its chord six times in ten); the rise's run lands a step under the tune's first note, not a seventh over it;
   and the close comes home on the theme's own cadence to the key note, where half the songs ended a step off it.
+- The tunes keep the classical rule. A bar's last note had been forced beside the next bar's first whatever the chord, so a fifth
+  of a tune's long notes, held up to two and a half seconds in the slow songs, were off their chord. Now a note longer than a beat and
+  every note on a strong beat is a chord note, and a note off the chord on a weak beat passes or turns by step the way the motif goes.
+  The motif keeps its shape where its rhythm comes back (the third bar keeps the first's in 70% of first themes, 45% before), a second
+  theme's notes fall on the beat, and the notes a variation adds fall on the metre's pulses in 3/4 and 6/8 as they do in 4/4.
 - House's hook is sung over the chords it was written for. A theme laid the tune's phrases one every four bars while the chord loop went
   round under them, so 63% of its lead bars sounded over another chord: each phrase is now made for the bars it lands on. A theme's lead
   is on its chord 90% of the time (strong notes 97%), where it was 53%; an opening's and a close's 89%. The calm acts no longer get the hard
