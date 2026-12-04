@@ -1729,7 +1729,10 @@ clarinet, the trombone, the horns and the saxophones too), to the top each has (
 A band's instrument is given its notes within its own range (`orchestra.given`, and `borrow` for a borrowed song): the writer wrote for the one it names, and an
 organ's top chord is out of the horns' reach. The line is moved as a player moves one (`orchestra.fitted`, 2026-12-04): whole, by the octaves that leave the
 fewest notes outside; where it does not fit whole, phrase by phrase (the notes between rests of a beat); and a phrase is broken only where it is wider than the
-instrument, where the line itself leaps. (Until then each note outside went an octave into the range by itself, so a phrase written B-flat 5, C6, D6 was played
+instrument, where the line itself leaps. A bass line (the bass's channel) is moved whole by the fewest octaves that bring its middle into reach, and a
+note still outside goes an octave in by itself, as a bass player takes a root the instrument does not have an octave up: moved whole for the fewest
+notes outside, the carnival's contrabassoon line, given to the euphonium, had gone three octaves up. (Until then each note outside went an octave
+into the range by itself, so a phrase written B-flat 5, C6, D6 was played
 B-flat 5, C6, D5: in 471 takes of bands and companies, 102,280 steps inside a phrase were split so, now 13,530, most of them on instruments an octave and a half
 wide: the riff sax, the torn bass, the lyre, the erhu, the bagpipe.)
 

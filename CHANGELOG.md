@@ -50,6 +50,7 @@ dictated, where it drove the change.
 - A band's or a company's instrument takes a line over whole: moved by octaves as a line, phrase by phrase where it does not fit, and
   broken only where a phrase is wider than the instrument. Each note outside the range had gone an octave by itself, so a tune written
   B-flat, C, D was played B-flat, C and the D an octave down. Companies' takes with the fault 101 of 221, now 8; bands' 23 of 250, now 11.
+  A bass line stays as low as its new instrument lets it, the notes it cannot reach taken an octave up one by one, as a bass player does.
 - A heavy band's bass break in 3/4 plays its riff's first three beats as written, not a four-beat riff stretched over the bar.
 - **"the new arrangements feel random and unmusical"**: what the lead sings is now on its chords, in new sheets (songs already made keep
   theirs). A band's lead guitar bends only the notes that lie between its chords' notes, after the line is written, and whoever doubles it

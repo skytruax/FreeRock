@@ -3028,22 +3028,26 @@ def borrowed(fam: "Family") -> bool:
 PHRASE_REST = 0.9          # beats of silence that end a phrase: a beat's rest, less the few hundredths a player is early or late
 
 
-def fitted(notes: list["Note"], inst: Instrument) -> list[int]:
+def fitted(notes: list["Note"], inst: Instrument, low: bool = False) -> list[int]:
     """Each note's pitch on an instrument of another range than the one the line was written for, the line moved by whole octaves and never a
     note by itself where that can be helped. As written, where every note is in the instrument's range. Else the whole line by the octaves that
     leave the fewest notes outside it (of two that leave as few, the nearer to where it was written, then the one whose middle is nearer the
     instrument's home). A phrase (the notes between rests of PHRASE_REST) that still has a note outside is moved whole by octaves of its own,
     the nearest to the line's that hold it; and a phrase wider than the instrument is broken in as few places as it can be, where the line
-    itself leaps, the notes between two breaks together (`_unbroken`)."""
+    itself leaps, the notes between two breaks together (`_unbroken`).
+
+    A bass line (`low`) is kept as near to where it was written as the instrument lets it: moved whole by the fewest octaves that bring its
+    middle into the instrument's reach, and a note still outside taken an octave in by itself, as a bass player takes a root the instrument
+    does not have an octave up. (2026-12-04, the merge of the mends. Moved by the octaves that leave the fewest notes outside, the carnival's
+    contrabassoon line, written B-flat 0 to A1 and given to the euphonium, went up three octaves whole, to B-flat 3 and over, in the bass's
+    channel: every phrase of it touched the low B-flat, so moving phrases whole could not keep it down. Two octaves up, with the B-flat and the
+    B an octave over that, it lies from C3. A tune keeps the rule above, which keeps its arc whole.)"""
     pitches = [note.pitch for note in notes]
     if all(inst.low <= pitch <= inst.high for pitch in pitches):
         return pitches
     middle = statistics.median(pitches)
     # (Under the first of these octaves every note is below the instrument, over the last every note above it.)
     octaves = range(-((max(pitches) - inst.low) // 12), (inst.high - min(pitches)) // 12 + 1) or range(1)
-    line = min(octaves, key=lambda by: (sum(1 for pitch in pitches if not inst.low <= pitch + 12 * by <= inst.high), abs(by),
-                                        abs(middle + 12 * by - inst.home), by))
-    out = [pitch + 12 * line for pitch in pitches]
     order = sorted(range(len(notes)), key=lambda index: (notes[index].start, pitches[index]))
     phrases, sounds_to = [], None
     for index in order:
@@ -3051,12 +3055,32 @@ def fitted(notes: list["Note"], inst: Instrument) -> list[int]:
             phrases.append([])
         phrases[-1].append(index)
         sounds_to = max(sounds_to or 0.0, notes[index].start + notes[index].length)
-    for phrase in phrases:
-        if all(inst.low <= out[index] <= inst.high for index in phrase):
-            continue
-        for index, by in zip(phrase, _unbroken([pitches[index] for index in phrase], inst, line)):
-            out[index] = pitches[index] + 12 * by
-    return out
+
+    def placed(line: int) -> list[int]:
+        """The line moved by `line` octaves, and each phrase still outside the instrument by octaves of its own."""
+        out = [pitch + 12 * line for pitch in pitches]
+        for phrase in phrases:
+            if all(inst.low <= out[index] <= inst.high for index in phrase):
+                continue
+            for index, by in zip(phrase, _unbroken([pitches[index] for index in phrase], inst, line)):
+                out[index] = pitches[index] + 12 * by
+        return out
+
+    if low:
+        reach = [by for by in octaves if inst.low <= middle + 12 * by <= inst.high]
+        line = min(reach, key=lambda by: (abs(by), by)) if reach else min(octaves, key=lambda by: (abs(middle + 12 * by - inst.home), by))
+        out = []
+        for pitch in pitches:
+            moved = pitch + 12 * line
+            while moved < inst.low:
+                moved += 12
+            while moved > inst.high:
+                moved -= 12
+            out.append(moved)
+        return out
+    line = min(octaves, key=lambda by: (sum(1 for pitch in pitches if not inst.low <= pitch + 12 * by <= inst.high), abs(by),
+                                        abs(middle + 12 * by - inst.home), by))
+    return placed(line)
 
 
 def _unbroken(pitches: list[int], inst: Instrument, line: int) -> list[int]:
@@ -3245,9 +3269,10 @@ def held(voice: "Voice") -> None:
             note.loud = min(note.loud + (1.0 - note.loud) * hold, 1.0)
 
 
-def given(band: str, voice: "Voice") -> None:
+def given(band: str, voice: "Voice", low: bool = False) -> None:
     """Gives a voice to what plays it in a band (`sounded`), a line past that instrument's range moved into it by octaves, whole where it can be
-    (`fitted`; the writer wrote for the instrument it names: an organ's top chord is out of the horns' reach)."""
+    (`fitted`; the writer wrote for the instrument it names: an organ's top chord is out of the horns' reach). A bass line (`low`, the bass's
+    channel) is kept as near to where it was written as the instrument lets it."""
     played = sounded(band, voice.instrument)
     if played == voice.instrument:
         return
@@ -3257,7 +3282,7 @@ def given(band: str, voice: "Voice") -> None:
     inst = INSTRUMENTS.get(played)
     if inst is None or voice.drums:
         return
-    for note, pitch in zip(voice.notes, fitted(voice.notes, inst)):
+    for note, pitch in zip(voice.notes, fitted(voice.notes, inst, low=low)):
         note.pitch = pitch
 
 

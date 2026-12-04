@@ -601,7 +601,7 @@ def write(fam: Family, take: int) -> Sheet:
             for voice in written.voices[channel].values():
                 if lent:
                     borrow(band, channel, voice, fam.seed + take)
-                given(band, voice)
+                given(band, voice, low=channel == "bass")
                 if channel in ("lead", "rhythm"):
                     held(voice)
     form, first_bar = [], 0

@@ -556,7 +556,6 @@ def test_a_character_that_opens_is_heard_from_its_first_bar():
 def test_a_low_characters_singers_stand_low(monkeypatch):
     """(2026-11-23, night: dark in key and in instruments, and sung at the top of them: a clarinet's middle A5, a viola's D5.) The singers of a
     low character are an octave down wherever the middle of their notes was A4 or over and they can be; the same notes otherwise."""
-    import statistics
     low = [character for character in orchestra.CHARACTERS if character.low]
     assert len(low) >= 20
     lowered = 0
@@ -577,7 +576,10 @@ def test_a_low_characters_singers_stand_low(monkeypatch):
                 continue
             if 12 in moved:
                 lowered += 1
-                assert statistics.median(note.pitch for note in was.notes) >= orchestra.LOW_TOP - 1
+                # (The middle as sing_low reads it: the higher of the two middle notes where there are an even number. 2026-12-04: with the
+                # mended tunes a voice's two middle notes came a minor third apart, and their mean fell under the semitone of slack this had.)
+                middle = sorted(note.pitch for note in was.notes)[len(was.notes) // 2]
+                assert middle >= orchestra.LOW_TOP, (character.name, name, middle)
                 assert moved.count(12) >= 0.97 * len(moved), (character.name, name)
     assert lowered >= 10, lowered
 
