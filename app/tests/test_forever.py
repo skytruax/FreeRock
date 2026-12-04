@@ -123,7 +123,7 @@ def test_a_bucket_keeps_its_pieces_on_disk(tmp_path):
 
 
 def test_a_bucket_written_in_the_days_of_loose_phrases_is_read_without_them(tmp_path):
-    """A bucket from before 2026-11-17 may still hold loose phrases bought from ElevenLabs, and its
+    """A bucket from before 2026-11-17 may still hold loose phrases bought in the project's first days, and its
     parts the fields they had: the phrases are not played and the fields are passed over."""
     bucket = bucket_at(tmp_path)
     piece = stock(bucket, channels=("drums",))
@@ -132,7 +132,7 @@ def test_a_bucket_written_in_the_days_of_loose_phrases_is_read_without_them(tmp_
         clip.update(variant=0, words=["Made Up"], measured={}, retired=False, seed=None, place="")
     kept["clips"].append({"id": "loose00001", "channel": "drums", "tier": 1, "variant": 0, "bars": 32, "frames": 3072000,
                           "gain_db": -3.0, "created": 0.0, "words": ["solo drum kit"], "measured": {"lufs": -20.0},
-                          "plays": 4, "retired": True, "banned": False, "loved": False, "source": "elevenlabs",
+                          "plays": 4, "retired": True, "banned": False, "loved": False, "source": "bought",
                           "seed": 7, "place": "duskwood", "piece": "", "order": 0, "post": 0})
     (bucket.folder / "bucket.json").write_text(json.dumps(kept), encoding="utf-8")
     again = bucket_at(tmp_path)
@@ -140,6 +140,21 @@ def test_a_bucket_written_in_the_days_of_loose_phrases_is_read_without_them(tmp_
     assert [clip["id"] for clip in again.describe()["clips"]] == [clip.id for clip in again.live()]
     again.played([again.clips[0].id])          # written back without the old fields
     assert "retired" not in json.loads((again.folder / "bucket.json").read_text(encoding="utf-8"))["clips"][0]
+
+
+def test_the_bought_phrases_of_the_first_days_are_spoken_of_without_their_sellers_name():
+    """(2026-12-04, the audit: four lines of the tree still named the service the first plan bought its music from. Nothing is bought
+    from it again and its code is gone; what is left of those days is spoken of as that, loose phrases bought in the project's first
+    days.) The name is put together here so that this file does not hold it either."""
+    from pathlib import Path
+    name = "eleven" + "labs"
+    root = Path(__file__).resolve().parents[2]
+    texts = [path for folder in ("app/freerock", "app/tests", "tools", "docs", "protocol", "FreeRock") for path in sorted((root / folder).rglob("*"))
+             if path.is_file() and path.suffix in (".py", ".md", ".js", ".lua", ".html", ".css", ".sh", ".json", ".txt", ".toml")]
+    texts += [root / "README.md", root / "CHANGELOG.md"]
+    named = [str(path.relative_to(root)) for path in texts if name in path.read_text(encoding="utf-8", errors="replace").lower().replace(" ", "")]
+    assert named == []
+
 
 
 def test_a_style_has_one_bucket_wherever_the_player_goes(tmp_path):

@@ -208,7 +208,7 @@ class Clip:
     order: int = 0                 # which stretch of that piece it is, counting from nought
     post: int = 0                  # samples kept after its end: what the music went on to
 
-    # What a clip kept in the days of loose phrases bought from ElevenLabs: a bucket written then may still hold these,
+    # What a clip kept when the music was loose phrases bought in the project's first days: a bucket written then may still hold these,
     # and they are passed over when it is read (and left out when it is next written).
     FORMER = ("variant", "words", "measured", "retired", "seed", "place")
 

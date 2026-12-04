@@ -31,8 +31,8 @@ class Settings:
     CHANGEABLE = ("rest_every_minutes", "rest_seconds", "genre")
     GENRES = ("knight", "warcraft", "house")
     WORDS = ("genre",)                         # the settings that are a word, not a number
-    # Settings an older var/settings.json may still hold, from when FreeRock bought its music from
-    # ElevenLabs and played it as songs, and from when its loose phrases could be played instead of
+    # Settings an older var/settings.json may still hold, from the project's first days, when FreeRock
+    # bought its music and played it as songs, and from when those loose phrases could be played instead of
     # the written pieces ("pieces"): they are passed over when the file is read, and left out when it
     # is next written.
     FORMER = ("monthly_minutes", "daily_minutes", "hours_per_month", "rock", "mode", "pieces")
