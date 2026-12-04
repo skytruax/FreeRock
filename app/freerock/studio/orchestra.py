@@ -3426,9 +3426,17 @@ def _cell(rng: random.Random, group: tuple[float, ...], busy: float) -> list[flo
     return out
 
 
-def _shape(rng: random.Random, moves: int, leap: bool) -> list[int]:
-    """How a motif moves from note to note, in scale steps."""
+def _shape(rng: random.Random, leap: bool) -> tuple[str, int]:
+    """How a motif moves from note to note: what kind of line it is, and for a leap how wide, for thirds which way
+    (`_moves` lays it over a bar). (2026-12-04: drawn apart from the bar it is laid over, the draws as they were, so
+    that one shape can be laid over the bar as it is written now and over the bar as it was written before.)"""
     kind = rng.choice(("rise", "fall", "arch", "dip", "turn", "leap" if leap else "wave", "wave", "thirds"))
+    return kind, rng.choice((2, 3, 4)) if kind == "leap" else rng.choice((1, -1)) if kind == "thirds" else 0
+
+
+def _moves(shape: tuple[str, int], moves: int) -> list[int]:
+    """A shape laid over so many moves from note to note, in scale steps."""
+    kind, by = shape
     if kind == "rise":
         return [1] * moves
     if kind == "fall":
@@ -3440,11 +3448,71 @@ def _shape(rng: random.Random, moves: int, leap: bool) -> list[int]:
     if kind == "turn":
         return [(1, -1, -1, 1)[index % 4] for index in range(moves)]
     if kind == "leap":
-        return [rng.choice((2, 3, 4))] + [-1] * (moves - 1)
+        return ([by] + [-1] * (moves - 1))[:moves]
     if kind == "thirds":
-        up = rng.choice((1, -1))
-        return [(2 * up, -up)[index % 2] for index in range(moves)]
+        return [(2 * by, -by)[index % 2] for index in range(moves)]
     return [(1, 1, -1)[index % 3] for index in range(moves)]                  # a wave: two steps on, one back
+
+
+def _pulse(group: tuple[float, ...] | None) -> float:
+    """What the feet tap in a metre, in beats: a quarter note, or in six-eight and seven-eight an eighth (as Take has
+    it). A line that does not say its metre is taken to be in quarters."""
+    return 0.5 if group and any(size % 1 for size in group) else 1.0
+
+
+def _held(cell: list[float]) -> list[float]:
+    """A bar of rhythm that ends on a longer note: its last two notes drawn into one. (2026-12-04: where the first of
+    the two is the sixteenth after a dotted eighth, the note so made began on that sixteenth, a beat and a quarter
+    long or more: 7% of first themes had such a note. The dotted eighth goes into it too, and it begins on the beat.)"""
+    if len(cell) < 2:
+        return cell
+    take = 3 if len(cell) > 2 and sum(cell[:-2]) % 0.5 else 2
+    return cell[:-take] + [sum(cell[-take:])]
+
+
+def _leanings(cell: list[float], group: tuple[float, ...]) -> list[list[float]]:
+    """The ways a bar of rhythm can lean on its first note, as a second theme's motif does: the long notes first. The
+    best way comes first; the others are for a motif that is not to have another tune's rhythm.
+
+    (2026-12-04: the bar's lengths were sorted, longest first, whatever the beat: 32% of second themes in four had a
+    note of an eighth or longer begun on an off sixteenth, 20% four or more of them, and 38% of the bars' second
+    strong pulses had no note begun on them. Now each group of the metre keeps its own notes and puts its long ones
+    first as far as each still begins where a note of its length may: one of a pulse or longer on a pulse, an eighth
+    on an eighth, a sixteenth straight after its dotted eighth. Where the groups are of one size the one with the
+    longest note comes first; the next way has them in the order they were drawn in.)"""
+    pulse = _pulse(group)
+
+    def laid(at: float, left: list[float], before: float) -> list[list[float]]:
+        """Every way to lay the notes left from a place in the group on, each where it may begin; the longest first."""
+        if not left:
+            return [[]]
+        ways: list[list[float]] = []
+        for length in sorted(set(left), reverse=True):
+            dotted = before == 0.75 or length == 0.25
+            if dotted and not (before == 0.75 and length == 0.25):
+                continue
+            if not dotted and at % (pulse if length >= pulse else 0.5):
+                continue
+            rest = list(left)
+            rest.remove(length)
+            ways += [[length] + more for more in laid(at + length, rest, length)]
+        return ways
+
+    bars: list[list[list[float]]] = [[]]
+    at = 0
+    for size in group:
+        part: list[float] = []
+        while at < len(cell) and sum(part) < size - 1e-6:
+            part.append(cell[at])
+            at += 1
+        bars = [bar + [way] for bar in bars for way in laid(0.0, part, 0.0) or [part]]
+    ways = []
+    for bar in bars:
+        for parts in (sorted(bar, key=lambda part: (-max(part), len(part))) if len(set(group)) == 1 else bar, bar):
+            way = [length for part in parts for length in part]
+            if way not in ways:
+                ways.append(way)
+    return ways
 
 
 def _chord_steps(chord: Chord, low: int, high: int) -> list[int]:
@@ -3467,7 +3535,23 @@ def theme(rng: random.Random, fam: Family, chords: list[Chord], busy: float, way
     the home chord, or "second" for a second theme, which begins high, comes down before it
     climbs, sits a little lower and leans on the first note of its motif. A `broad` tune has
     the first two notes of its motif, and of the bars that climb, drawn into one long one.
-    `unlike` is a tune this one is to be told from: its motif does not have that one's rhythm."""
+    `unlike` is a tune this one is to be told from: its motif does not have that one's rhythm.
+
+    (2026-12-04, the audit of the tunes, take 1 of all 1,668 families.) A bar's last note was put a step beside the
+    next bar's first whatever the chord and however long it was, and only otherwise was a long note put on the chord:
+    20% of the notes of a beat or longer in first themes were off their bar's chord (7,239 of 35,720; 13% in second
+    themes), each held a second and a half or more in the slow songs, and 57% of the leaps landed off the chord. And
+    since that last note was written over, a bar that had another bar's rhythm seldom had its moves: bar 3 had bar 1's
+    in 23% of first themes, the same ups and downs in 46%. Now a note of a beat or longer is a note of its bar's
+    chord, wherever it stands. A bar still leads into the next. A short last note leads in by step, as it did. A long
+    one is the note of the chord that the line reaches and leaves most easily: a step from the next bar's first note
+    before a third, a third before the same note; a wide way from the bar's line to the next bar is gone in two moves
+    through the chord, not in one leap; and no note comes three times running. And the moves a motif makes the first
+    time it is said are the moves it is said with again, wherever the chord and the way into the next bar allow; it is
+    laid the way it was drawn or upside down, whichever leads its sayings the nearer into the bars that follow them.
+
+    The tune that comes back knows two things a caller cannot tell `varied` and `decorated`: `group`, its metre's
+    groups, and `before`, its notes as they were written before that day (see `varied`)."""
     beats, group = fam.beats, fam.group
     if len(chords) not in (8, 16):
         raise ValueError("A tune is eight bars or sixteen, not %d" % len(chords))
@@ -3475,40 +3559,43 @@ def theme(rng: random.Random, fam: Family, chords: list[Chord], busy: float, way
     homeward, asking = _HEIGHTS[way]
     start = rng.choice((0, 2, 4))                                 # a first theme's first note: the key note, its third or its fifth
     first, second, third = _cell(rng, group, busy), _cell(rng, group, busy * 0.7), _cell(rng, group, min(busy * 1.2, 1.0))
-    if len(second) > 1:
-        second = second[:-2] + [second[-2] + second[-1]]           # the answer ends on a longer note
-    if broad and len(third) > 2:
-        third = [third[0] + third[1]] + third[2:]
 
-    def motif(cell: list[float]) -> list[float]:
-        """A bar of rhythm made into a motif: two notes at the least; a second theme's with
-        its longest note first; a broad one's first two notes drawn into one."""
+    def enough(cell: list[float]) -> list[float]:
+        """A bar of rhythm for a motif: two notes at the least."""
         for _ in range(6):
             if len(cell) > 1:
                 break
             cell = _cell(rng, group, min(busy + 0.3, 1.0))
-        if way == "second":
-            cell = sorted(cell, reverse=True)
-        if broad and len(cell) > 2:
-            cell = [cell[0] + cell[1]] + cell[2:]
         return cell
 
-    first = motif(first)
+    def motifs(cell: list[float], mended: bool = True) -> list[list[float]]:
+        """A bar of rhythm made into a motif, the ways it may be, the best first: a second theme's with its long
+        notes first (on the beat; or its lengths sorted whatever the beat, as before 2026-12-04); a broad one's first
+        two notes drawn into one."""
+        ways = [cell] if way != "second" else _leanings(cell, group) if mended else [sorted(cell, reverse=True)]
+        return [[each[0] + each[1]] + each[2:] if broad and len(each) > 2 else each for each in ways]
+
+    first = enough(first)
     told = [length for at, length, _, _ in unlike.notes if at < beats - 1e-6] if unlike is not None else None
     for _ in range(6):
-        if first != told:
+        # (Held against the motif as it was before 2026-12-04, so that a bar is drawn again exactly where one was.)
+        if motifs(first, mended=False)[0] != told:
             break
-        first = motif(_cell(rng, group, busy))
+        first = enough(_cell(rng, group, busy))
     sixth = "first" if rng.random() < 0.5 else "third"
     leap = rng.random() < 0.5
-    cells = {"first": (first, _shape(rng, len(first) - 1, leap)), "second": (second, _shape(rng, len(second) - 1, False)),
-             "third": (third, _shape(rng, len(third) - 1, True)), "end": ([beats], [])}
+    shapes = {"first": _shape(rng, leap), "second": _shape(rng, False), "third": _shape(rng, True)}
+    if broad and len(third) > 2:
+        third = [third[0] + third[1]] + third[2:]
+    # The motif leans the best way that does not give it the other tune's rhythm (its sorted lengths were drawn clear
+    # of that rhythm; leaning on the beat can come back to it). The answer ends on a longer note.
+    cells = {"first": next((each for each in motifs(first) if each != told), motifs(first)[0]), "second": _held(second), "third": third,
+             "end": [beats]}
     order = ("first", "second", "first", "second", "third", sixth, "second", "end")
 
-    def phrase(eight: list[Chord], heights: tuple[float, ...], home: bool, given: list[int] | None = None
-               ) -> tuple[list[int], list[tuple[float, float, int, float]]]:
-        """Eight bars: the note each bar begins on, and the notes. `given` is the notes the
-        first four bars begin on, where they are to be the same as another phrase's."""
+    def spine_of(eight: list[Chord], heights: tuple[float, ...], home: bool, given: list[int] | None = None) -> list[int]:
+        """The note each of eight bars begins on. `given` is the notes the first four bars begin on, where they are
+        to be the same as another phrase's."""
         spine: list[int] = list(given or [])
         for bar in range(len(spine), 8):
             choices = _chord_steps(eight[bar], low, high)
@@ -3532,51 +3619,165 @@ def theme(rng: random.Random, fam: Family, chords: list[Chord], busy: float, way
             before = spine[-1] if spine else aim
             spine.append(min(choices, key=lambda step: abs(step - aim) + (1.5 if abs(step - before) > 4 else 0.0)
                              + (0.8 if step == before and bar not in (0, 7) else 0.0)))
+        return spine
+
+    said: dict[str, list[int]] = {}                 # the moves each motif made the first time it was said
+    written: dict[tuple, list[int]] = {}            # the bars written so far, by their place, chord, first note and the next bar's
+    # What a move costs where a bar's last note is chosen, by how many steps it is: a step nothing, a third little, the
+    # same note again more than a third, and two leaps of a fourth less than one of a seventh (a wide way from the
+    # bar's line to the next bar's first note is gone in two moves through the chord, not in one).
+    far = {0: 0.8, 1: 0.0, 2: 0.3, 3: 0.9, 4: 1.7, 5: 2.8, 6: 4.2, 7: 3.6}
+
+    def walked(chord: Chord, cell: list[float], moves: list[int], first: int, sung: list[int], count: int, after: int | None = None
+               ) -> list[int]:
+        """The first `count` notes of a bar that begins on `first`: each a move on from the one before, a long one on
+        the chord. `after` is the note the next bar begins on, where the bar's last note is among them."""
+        tones = _chord_steps(chord, low - 1, high + 1)
+        steps = [first]
+        for index in range(1, count):
+            before, move = steps[-1], moves[index - 1]
+            want, run = before + move, (sung + steps)[-2:]
+            if cell[index] < 1.0:
+                steps.append(min(max(want, low - 1), high + 1))
+                continue
+            # A long note sits on the chord: the nearest note of it, on rather than back, a third on rather than the
+            # note before again, that again rather than a fourth, and never the same note three times running.
+            steps.append(min(tones, key=lambda tone: (
+                (len(run) == 2 and run[0] == run[1] == tone) or (index == len(cell) - 1 and before == tone == after),
+                abs(tone - want) + (0.5 if tone == before and move else 0.0) + (0.3 if (tone - want) * move < 0 else 0.0), -tone * move)))
+        return steps
+
+    def pitched(bar: int, eight: list[Chord], cell: list[float], spine: list[int], sung: list[int]) -> list[int]:
+        """The notes of one bar, from the note it begins on. `sung` is the phrase so far."""
+        name = order[bar]
+        again = name in said
+        moves = said[name] if again else _moves(shapes[name], len(cell) - 1) if len(cell) > 1 else []
+        if not again and len(cell) >= 3:
+            # (2026-12-04) A motif's shape is drawn before anything is known of the bars it is said in: a falling one
+            # was laid over a bar whose next begins above it, a rising one where the next begins below. With its long
+            # notes kept to the chord and its last note no longer pushed beside the next bar's first, the line then had
+            # to leap to get there: 14% of the joins between the bars of first themes were a fourth or wider, and 4% of
+            # all their moves a fifth or wider (take 1 of every second planned family). So a motif is laid the way it
+            # was drawn or upside down (a rise as a fall, an arch as a dip, a leap down for a leap up), whichever leaves
+            # its sayings nearer the bars that follow them, and it is said that way each time: 11% and 2%. The shape is
+            # drawn as it was; nothing is drawn for this.
+            def apart(way: list[int]) -> float:
+                """How far the motif, said this way, leaves the line from the bars that follow its sayings. (Rounded,
+                so that where the two ways are as far, the way it was drawn is kept however the sum was added up.)"""
+                return round(sum(far.get(abs(spine_[other + 1] - walked(eight_[other], cell, way, spine_[other], [], len(cell) - 1)[-1]), 5.0)
+                                 for eight_, _, spine_ in halves for other in range(7) if order[other] == name), 6)
+
+            moves = min((moves, [-move for move in moves]), key=apart)
+        after = spine[bar + 1] if bar < 7 else None
+        long = cell[-1] >= 1.0
+        # (An answer begins as its question did: the bars that begin on the question's notes are the question's bars.)
+        place = (bar, eight[bar], spine[bar], after)
+        if place in written:
+            return list(written[place])
+        # A bar's last note leads into the next bar: in a bar of three notes or more, and where it is a long one.
+        if after is None or len(cell) < 2 or not (long or len(cell) >= 3):
+            steps = written[place] = walked(eight[bar], cell, moves, spine[bar], sung, len(cell), after)
+            said.setdefault(name, [there - here for here, there in zip(steps, steps[1:])])
+            return list(steps)
+        steps = written[place] = walked(eight[bar], cell, moves, spine[bar], sung, len(cell) - 1)
+        before, want, run = steps[-1], steps[-1] + moves[-1], (sung + steps)[-2:]
+        # A short one leads in by step, from over the next bar's first note or from under it; or it is the note the
+        # motif came to the first time, where that is a third off. A long one is a note of the chord.
+        tones = _chord_steps(eight[bar], low - 1, high + 1)
+        ways = tones if long else [after + 1, after - 1] + ([want] if again and abs(after - want) == 2 and low - 1 <= want <= high + 1 else [])
+        # The bars that say this motif again in the phrase, where this bar says it first: the note each will have
+        # come to before its last, and the note its own next bar begins on.
+        later = [] if again else [(walked(eight[other], cell, [there - here for here, there in zip(steps, steps[1:])], spine[other], [],
+                                          len(cell) - 1)[-1], spine[other + 1], _chord_steps(eight[other], low - 1, high + 1))
+                                  for other in range(bar + 1, 7) if order[other] == name]
+
+        def cost(step: int) -> float:
+            """What a last note costs: the move into it (the same note again costs double in a bar of two notes,
+            whose one move is its motif); the move out of it into the next bar, which weighs a little more; how far
+            it is from where the motif was going. A short note off the chord that is leapt to and leapt from costs
+            more. And a note costs less where the motif keeps its move: said again here, or to be said again in a
+            bar where the same move joins by a step or a third."""
+            reach, leave = abs(step - before), abs(after - step)
+            keeps = 1.0 if again and step == want else 0.0
+            keeps += 0.7 * sum(1 for came, goes, theirs in later if abs(goes - (came + step - before)) in (1, 2)
+                               and (not long or came + step - before in theirs))
+            thrice = (len(run) == 2 and run[0] == run[1] == step) or before == step == after
+            return (50.0 if thrice else 0.0) + (2 * far[0] if not reach and len(cell) == 2 else far.get(reach, 5.0)) \
+                + (1.25 if long else 1.5) * far.get(leave, 5.0) + (1.2 if reach > 1 and leave > 1 and step not in tones else 0.0) \
+                + 0.2 * abs(step - want) - keeps
+
+        steps.append(min(ways, key=lambda step: (round(cost(step), 6), abs(step - want), -step)))
+        said.setdefault(name, [there - here for here, there in zip(steps, steps[1:])])
+        return list(steps)
+
+    def pitched_before(bar: int, eight: list[Chord], cell: list[float], spine: list[int], sung: list[int]) -> list[int]:
+        """The notes of one bar as they were written before 2026-12-04: for `before` only."""
+        moves = _moves(shapes[order[bar]], len(cell) - 1) if len(cell) > 1 else []
+        on_chord = {note % 7 for note in eight[bar].steps}
+        steps = [spine[bar]]
+        for index in range(1, len(cell)):
+            step = steps[-1] + moves[index - 1]
+            if index == len(cell) - 1 and bar < 7 and len(cell) >= 3:
+                step = spine[bar + 1] + (1 if step >= spine[bar + 1] else -1)
+            elif cell[index] >= 1.0 and step % 7 not in on_chord:
+                step += 1 if (step + 1) % 7 in on_chord else -1
+            steps.append(min(max(step, low - 1), high + 1))
+        return steps
+
+    def phrase(eight: list[Chord], heights: tuple[float, ...], spine: list[int], rhythm: dict[str, list[float]], pitches
+               ) -> list[tuple[float, float, int, float]]:
+        """Eight bars' notes over the notes they begin on."""
         notes: list[tuple[float, float, int, float]] = []
-        for bar, chord in enumerate(eight):
-            cell, moves = cells[order[bar]]
-            step, at = spine[bar], bar * beats
-            chord_notes = {note % 7 for note in chord.steps}
-            for index, length in enumerate(cell):
-                if index:
-                    step += moves[index - 1]
-                    last = index == len(cell) - 1
-                    if last and bar < 7 and len(cell) >= 3:
-                        # The bar's last note leads into the next bar's first by step.
-                        step = spine[bar + 1] + (1 if step >= spine[bar + 1] else -1)
-                    elif length >= 1.0 and step % 7 not in chord_notes:
-                        step += 1 if (step + 1) % 7 in chord_notes else -1                 # a long note sits on the chord
-                    step = min(max(step, low - 1), high + 1)
+        sung: list[int] = []
+        for bar in range(8):
+            cell, at = rhythm[order[bar]], bar * beats
+            steps = pitches(bar, eight, cell, spine, sung)
+            for index, (length, step) in enumerate(zip(cell, steps)):
                 weight = 0.62 + 0.3 * heights[bar] + (0.08 if index == 0 else 0.0)
                 notes.append((at, length if bar < 7 else length * 0.75, step, min(weight, 1.0)))
                 at += length
-        return spine, notes
+            sung += steps
+        return notes
 
     if len(chords) == 8:
-        _, notes = phrase(chords, homeward, True)
+        halves = [(chords, homeward, spine_of(chords, homeward, True))]
     else:
-        spine, notes = phrase(chords[:8], asking, False)
-        _, answer_notes = phrase(chords[8:], homeward, True, given=spine[:4])
-        if len(answer_notes) >= 2 and notes and notes[-1][2] == answer_notes[0][2] == answer_notes[1][2]:
-            # The question's held note is the note the answer begins on twice: three of a kind, and the tidying would move
-            # one inside the answer, which is to begin as the question did. The held note moves instead, to the nearest
-            # other note of its chord that is not the key note (a question does not end at home). (Found 2026-11-16.)
-            at, length, step, weight = notes[-1]
-            chord = chords[7]
-            others = [tone for tone in _chord_steps(chord, step - 5, step + 5) if tone != step and tone % 7 != 0]
-            if others:
-                notes[-1] = (at, length, min(others, key=lambda tone: (abs(tone - step), tone)), weight)
-        notes += [(at + 8 * beats, length, step, weight) for at, length, step, weight in answer_notes]
-    return Line(_singable(notes, beats, chords))
+        asked = spine_of(chords[:8], asking, False)
+        halves = [(chords[:8], asking, asked), (chords[8:], homeward, spine_of(chords[8:], homeward, True, given=asked[:4]))]
+
+    def whole(rhythm: dict[str, list[float]], pitches, long: float | None) -> list[tuple[float, float, int, float]]:
+        """The tune, each half over the notes its bars begin on, and tidied."""
+        notes: list[tuple[float, float, int, float]] = []
+        for index, (eight, heights, spine) in enumerate(halves):
+            more = phrase(eight, heights, spine, rhythm, pitches)
+            if index and len(more) >= 2 and notes[-1][2] == more[0][2] == more[1][2]:
+                # The question's held note is the note the answer begins on twice: three of a kind, and the tidying would move
+                # one inside the answer, which is to begin as the question did. The held note moves instead, to the nearest
+                # other note of its chord that is not the key note (a question does not end at home). (Found 2026-11-16.)
+                at, length, step, weight = notes[-1]
+                others = [tone for tone in _chord_steps(chords[7], step - 5, step + 5) if tone != step and tone % 7 != 0]
+                if others:
+                    notes[-1] = (at, length, min(others, key=lambda tone: (abs(tone - step), tone)), weight)
+            notes += [(at + index * 8 * beats, length, step, weight) for at, length, step, weight in more]
+        return _singable(notes, beats, chords, long=long)
+
+    tune = Line(whole(cells, pitched, 1.0))
+    # The tune as the rule before 2026-12-04 wrote it, from the same draws: bars, shapes and first notes are drawn once
+    # and laid out twice. Nothing plays it. `varied` takes from the take's draws what that tune took, so that everything
+    # drawn after a tune (the second theme's bars and first notes, the lines under both) is drawn as it was.
+    was = {"first": motifs(first, mended=False)[0], "second": second[:-2] + [second[-2] + second[-1]] if len(second) > 1 else second,
+           "third": third, "end": [beats]}
+    tune.group, tune.before = group, whole(was, pitched_before, None)
+    return tune
 
 
 def _singable(notes: list[tuple[float, float, int, float]], beats: float, chords: list[Chord],
-              widest: int | None = 14) -> list[tuple[float, float, int, float]]:
+              widest: int | None = 14, long: float | None = 1.0) -> list[tuple[float, float, int, float]]:
     """A line put right where it is awkward to sing, and a tune never wider than two octaves:
     what is further out than that comes a step back in, and the line is looked over again.
-    (A line that goes under a tune may be as wide as it likes: `widest` is None.)"""
+    (A line that goes under a tune may be as wide as it likes: `widest` is None. `long` is `_smoothed`'s.)"""
     for _ in range(4):
-        notes = _smoothed(notes, beats, chords)
+        notes = _smoothed(notes, beats, chords, long)
         steps = [step for _, _, step, _ in notes]
         if widest is None or max(steps) - min(steps) <= widest:
             break
@@ -3585,11 +3786,18 @@ def _singable(notes: list[tuple[float, float, int, float]], beats: float, chords
     return notes
 
 
-def _smoothed(notes: list[tuple[float, float, int, float]], beats: float, chords: list[Chord]) -> list[tuple[float, float, int, float]]:
+def _smoothed(notes: list[tuple[float, float, int, float]], beats: float, chords: list[Chord], long: float | None = 1.0
+              ) -> list[tuple[float, float, int, float]]:
     """A tune that sits on one note is no tune: where a note comes three times running, one of
     the three (not one that begins a bar, if that can be helped) moves a step aside; one that
     does begin a bar moves to another note of its chord. And no leap is wider than an octave:
-    a note further off than that comes an octave nearer."""
+    a note further off than that comes an octave nearer.
+
+    (2026-12-04) A note of `long` beats or more is treated as one that begins a bar is: it is the last of the three
+    to be moved, and it moves to another note of its chord. The step aside took a long note off the chord whatever
+    the writer had done to put it there (in the summit's second tune, which is tidied here after it is fitted to the
+    first one's chords, 3.5% of the notes of a beat or longer were off the chord, 1,120 of 31,954). `long` is None for
+    the tidying as it was, which `theme` asks for where it writes a tune as it was written before."""
     def threes(steps: list[int], around: int) -> bool:
         """Whether a note stands in a run of three of the same."""
         return any(steps[at] == steps[at + 1] == steps[at + 2] for at in range(max(around - 2, 0), min(around, len(steps) - 3) + 1))
@@ -3601,16 +3809,17 @@ def _smoothed(notes: list[tuple[float, float, int, float]], beats: float, chords
                 continue
             steps = [note[2] for note in notes]
             on_bar = {which: abs(notes[which][0] / beats - round(notes[which][0] / beats)) < 1e-6 for which in (index, index + 1, index + 2)}
-            # Which of the three moves: not the tune's last note, not one that begins a bar, and
-            # the later the better; and it moves the way that does not make another three.
-            order = sorted((index, index + 1, index + 2), key=lambda which: (which == len(notes) - 1, on_bar[which], -which))
+            held = {which: long is not None and notes[which][1] >= long for which in (index, index + 1, index + 2)}
+            # Which of the three moves: not the tune's last note, not one that begins a bar, not a long
+            # one, and the later the better; and it moves the way that does not make another three.
+            order = sorted((index, index + 1, index + 2), key=lambda which: (which == len(notes) - 1, on_bar[which], held[which], -which))
             ways = []
             for which in order:
                 after = steps[which + 1] if which + 1 < len(steps) else steps[which]
                 way = 1 if after > steps[which] or (after == steps[which] and which % 2) else -1
                 moves = [way, -way]
-                if on_bar[which]:
-                    chord = chords[min(int(round(notes[which][0] / beats)), len(chords) - 1)]
+                if on_bar[which] or held[which]:
+                    chord = chords[min(int(notes[which][0] / beats + 1e-6), len(chords) - 1)]
                     moves = sorted((tone - steps[which] for tone in _chord_steps(chord, steps[which] - 4, steps[which] + 4)
                                     if tone != steps[which]), key=lambda move: (abs(move), -move * way))
                 for by in moves:
@@ -3634,20 +3843,53 @@ def _smoothed(notes: list[tuple[float, float, int, float]], beats: float, chords
     return notes
 
 
+def _late(start: float, length: float, grids: tuple[float, ...], least: float, room: float | None = None) -> float | None:
+    """Where something added at the end of a note begins: the latest place on a grid (the first of `grids` that has
+    one) that leaves `room` beats before the note's end (one step of the grid, where no room is asked for) and
+    `least` beats of the note before it. None where there is no such place."""
+    for grid in grids:
+        at = math.floor((start + length - (room or grid)) / grid + 1e-6) * grid
+        if at - start >= least - 1e-6:
+            return at
+    return None
+
+
 def varied(rng: random.Random, line: Line) -> Line:
     """A tune the second time round: the leaps filled in with passing notes, here and there a
-    turn on a long note."""
+    turn on a long note.
+
+    (2026-12-04) What is added begins on the metre's pulses. The passing note took the second half of its note and the
+    turn the note's last beat, whatever the metre and wherever the note ended: a dotted quarter was cut into two notes
+    of three sixteenths, a waltz's dotted half into two dotted quarters, and a tune's last note, which is three
+    quarters of its bar, was turned from a sixteenth after the beat. An added note of an eighth or longer began off
+    the eighth-note grid in 230 of 295 first themes in six-eight and 195 of 254 in three-four. Now the passing note
+    begins on the latest pulse that leaves its note at least as long as it is (an eighth on, where no pulse does),
+    and the turn on the latest pulse that leaves it two eighths. The pulse is the tune's metre's (`theme` says it).
+
+    The take's draws: a tune of `theme`'s is varied from draws of its own, made from its notes, while the take's
+    generator gives up what the tune took from it as it was written before that day (`before`). So what a take draws
+    after a tune it draws as it did. Any other line is varied from the generator it comes with."""
     out = Line()
     notes = line.notes
+    pulse = _pulse(getattr(line, "group", None))
+    before = getattr(line, "before", None)
+    if before is not None:
+        for index, (_, length, step, _) in enumerate(before):
+            after = before[index + 1][2] if index + 1 < len(before) else step
+            if not (length >= 1.0 and abs(after - step) == 2 and rng.random() < 0.7) and length >= 2.0:
+                rng.random()
+        rng = random.Random("varied %r" % (notes,))
     for index, (start, length, step, weight) in enumerate(notes):
         after = notes[index + 1][2] if index + 1 < len(notes) else step
-        if length >= 1.0 and abs(after - step) == 2 and rng.random() < 0.7:
-            out.notes.append((start, length / 2, step, weight))
-            out.notes.append((start + length / 2, length / 2, (step + after) // 2, weight * 0.85))
-        elif length >= 2.0 and rng.random() < 0.5:
-            out.notes.append((start, length - 1.0, step, weight))
-            out.notes.append((start + length - 1.0, 0.5, step + 1, weight * 0.8))
-            out.notes.append((start + length - 0.5, 0.5, step, weight * 0.85))
+        passing = _late(start, length, (pulse, 0.5), length / 2) if length >= 1.0 and abs(after - step) == 2 else None
+        turn = _late(start, length, (pulse, 0.5), 1.0, room=1.0) if length >= 2.0 else None
+        if passing is not None and rng.random() < 0.7:
+            out.notes.append((start, passing - start, step, weight))
+            out.notes.append((passing, start + length - passing, (step + after) // 2, weight * 0.85))
+        elif turn is not None and rng.random() < 0.5:
+            out.notes.append((start, turn - start, step, weight))
+            out.notes.append((turn, 0.5, step + 1, weight * 0.8))
+            out.notes.append((turn + 0.5, start + length - turn - 0.5, step, weight * 0.85))
         else:
             out.notes.append((start, length, step, weight))
     return out
@@ -3657,23 +3899,34 @@ def decorated(rng: random.Random, line: Line) -> Line:
     """A tune the third time round (2026-11-17, night: at the moments the theme and its first variation took turns, so
     that the third time round was the first again, note for note): its notes on the strong beats where they were, and
     between them what a player adds who knows it well: the next note anticipated in the last eighth of a long one, a
-    turn round the longest note at its end, and here and there a passing note in a leap of a third."""
+    turn round the longest note at its end, and here and there a passing note in a leap of a third.
+
+    (2026-12-04) What is added begins on the metre's pulses, as in `varied`. The turn's four sixteenths were the last
+    beat of the longest note wherever that note ended: a tune's last note is three quarters of its bar, so in
+    three-four and six-eight the turn began a sixteenth after the beat; the eighth that anticipates began a sixteenth
+    before one; and the passing note cut a dotted quarter into two notes of three sixteenths and a dotted eighth into
+    two of a sixteenth and a half. Now the turn fills the last whole pulse-to-pulse beat inside its note and its last
+    note lasts until the note did; a note is anticipated only where it ends on an eighth and the next begins there;
+    and the passing note begins on the latest pulse, eighth or sixteenth that leaves its note at least as long."""
     out = Line()
     notes = line.notes
+    pulse = _pulse(getattr(line, "group", None))
     longest = max(range(len(notes)), key=lambda index: notes[index][1]) if notes else -1
     for index, (start, length, step, weight) in enumerate(notes):
         after = notes[index + 1][2] if index + 1 < len(notes) else None
-        if index == longest and length >= 1.5:
-            body = length - 1.0
-            out.notes.append((start, body, step, weight))
-            for number, (off, turn) in enumerate(((0.0, step + 1), (0.25, step), (0.5, step - 1), (0.75, step))):
-                out.notes.append((start + body + off, 0.25, turn, weight * (0.85 if number == 0 else 0.8)))
-        elif after is not None and after != step and length >= 1.0 and rng.random() < 0.6:
+        joined = after is not None and abs(notes[index + 1][0] - start - length) < 1e-6 and not (start + length) % 0.5
+        turn = _late(start, length, (pulse,), 0.5, room=1.0) if index == longest and length >= 1.5 else None
+        passing = _late(start, length, (pulse, 0.5, 0.25), length / 2) if after is not None and abs(after - step) == 2 and length >= 0.5 else None
+        if turn is not None:
+            out.notes.append((start, turn - start, step, weight))
+            for number, (off, to) in enumerate(((0.0, step + 1), (0.25, step), (0.5, step - 1), (0.75, step))):
+                out.notes.append((turn + off, start + length - turn - off if number == 3 else 0.25, to, weight * (0.85 if number == 0 else 0.8)))
+        elif joined and after != step and length >= 1.0 and rng.random() < 0.6:
             out.notes.append((start, length - 0.5, step, weight))
             out.notes.append((start + length - 0.5, 0.5, after, weight * 0.8))
-        elif after is not None and abs(after - step) == 2 and length >= 0.5 and rng.random() < 0.5:
-            out.notes.append((start, length / 2, step, weight))
-            out.notes.append((start + length / 2, length / 2, (step + after) // 2, weight * 0.85))
+        elif passing is not None and rng.random() < 0.5:
+            out.notes.append((start, passing - start, step, weight))
+            out.notes.append((passing, start + length - passing, (step + after) // 2, weight * 0.85))
         else:
             out.notes.append((start, length, step, weight))
     return out
