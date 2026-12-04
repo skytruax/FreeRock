@@ -2419,6 +2419,27 @@ CHARACTERS = (
       basses=("basses", "celli"), kit="wood", drums=(), grooves=("bones", "claps"), hall=(1.8, 0.2), dark=True, opens=True, lift=0.1, low=True, sounds="winds",
       form="burn", grows=True,
       titles=(("Hop-Pole", "Blighted-Bine", "Oast-Smoke", "Stilt-Walker's", "Stripped-Row", "Tally-Man's"), ("Lane", "Dusk", "Round", "Walk", "Gleaning", "Evening"))),
+    # --- 2026-12-04, the fifteenth round, the house band's own. Knight Rock's pastoral walks, its caves and its coast walks had no dark family of the house
+    # band's own with room for another take (tools/next_takes.py, ROOM: its latest take passed by 0.15), and every dark character there with a family still to
+    # make is a band's (Sky's word first: "the new bands a lot of time just sound random"), most of them in five, seven, three or six. Three of the house band's
+    # own, in four, each led by a voice the dark walks and caves have least and the judges read well (the fiddle: Ashen Row 3.71; the steel guitar: Broken
+    # Bottle Round 3.36; the accordion: Moonshine Hollow), on the grooves and figures the dark songs have least (the train, the tavern's, the anvil's; the
+    # hammer, the pulse, the toll), at a moderate weight.
+    C("rust furrow", ("pastoral", "highland"), style="knight", band=True, modes=("dorian", "minor"), bpm=(104, 116), busy=0.55, weight=0.75,
+      leads=("fiddle",), strong=("fiddle", "lead guitar"), under=(), pads=("pipe drone", "rock organ"), pad_ways=("drone",),
+      plucks=("twelve string", "rhythm guitar"), figures=("strum", "hammer"), basses=("picked bass",), kit="rock", drums=(),
+      grooves=("train", "rock ride"), hall=(1.4, 0.15), lift=0.2, dark=True,
+      titles=(("Rust", "Fallow", "Crow-Black", "Blighted", "Ashen", "Rook's"), ("Furrow", "Acre", "Hedgerow", "Tithe", "Field", "Plough"))),
+    C("tar harbour", ("coast", "marsh"), style="knight", band=True, modes=("minor", "phrygian"), bpm=(96, 108), busy=0.5, weight=0.75,
+      leads=("accordion",), strong=("accordion", "fiddle"), under=(), pads=("rock organ",), pad_ways=("drone", "pad"),
+      plucks=("muted guitar", "rhythm guitar"), figures=("riff", "pulse"), basses=("picked bass",), kit="rock", drums=(),
+      grooves=("tavern rock", "half rock"), hall=(1.6, 0.18), lift=0.15, dark=True,
+      titles=(("Tar", "Black Hull", "Gull-Cry", "Bilge", "Rope-Burn", "Salt-Rot"), ("Harbour", "Quay", "Hawser", "Wharf", "Tide", "Moorings"))),
+    C("slag pit", KINDS_ALL, role="depths", style="knight", band=True, modes=("phrygian", "minor"), bpm=(72, 84), busy=0.4, weight=0.75,
+      leads=("steel guitar",), strong=("steel guitar",), under=(), pads=("rock organ",), pad_ways=("drone",), plucks=("rhythm guitar",),
+      figures=("toll", "chug"), basses=("picked bass",), kit="rock", drums=("taiko",), grooves=("anvil rock", "half rock"),
+      hall=(3.2, 0.36), lift=0.0, dark=True,
+      titles=(("Slag", "Cinder", "Clinker", "Smelt", "Ore-Black", "Dross"), ("Pit", "Seam", "Shaft", "Gallery", "Deep", "Vein"))),
 )
 
 METRES = {"4/4": (4.0, (2.0, 2.0)), "3/4": (3.0, (3.0,)), "6/8": (3.0, (1.5, 1.5)), "5/4": (5.0, (3.0, 2.0)),
@@ -3960,6 +3981,8 @@ SETTINGS_OF: dict[str, tuple[str, ...]] = {
     "frog chorus": ("water", "woods"), "bog inn": ("water", "settlement"), "drowned grotto": ("water",), "reed fire": ("water", "fields"),
     "sailors rest": ("water", "settlement"), "tide cave": ("water",), "driftwood fire": ("water",), "aurora": ("heights", "fields"),
     "mead hall": ("heights", "settlement"), "ice cave": ("heights", "water"), "frost camp": ("heights",),
+    # (2026-12-04, the fifteenth round, the house band's own.)
+    "rust furrow": ("fields", "road"), "tar harbour": ("water", "settlement"), "slag pit": ("works",),
 }
 
 
