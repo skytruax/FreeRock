@@ -200,6 +200,120 @@ def test_a_reading_begun_in_the_minute_a_take_is_put_back_does_not_stand_for_it(
     assert not gate.performed_since(later)                                   # and a reading of it as it is put back stands
 
 
+LOUDER = """def revise(sheet):
+    for note in sheet.parts["lead"]["fiddle"].notes:
+        note.loud = 0.9
+    return "the fiddle louder", "it was under the pad"
+"""
+
+
+def _performing(folder: Path):
+    """A desk that performs a sheet over the take's files, as the real one does: the recording says which revision it is of."""
+    def perform(sheet):
+        (folder / "lead.flac").write_bytes(b"revision %d performed" % sheet.revision)
+        sheet.save(folder / "sheet.json")
+        (folder / "track.json").write_text(json.dumps({"title": sheet.title, "revision": sheet.revision}), encoding="utf-8")
+        return {"title": sheet.title, "seconds": 400, "problems": []}
+    return perform
+
+
+def test_every_revision_keeps_the_take_before_it_and_back_goes_one_revision_at_a_time(var, tmp_path, monkeypatch, capsys):
+    """(2026-12-04, the audit: the take of before was kept only when none was kept yet, so after a second revision of a song whose first
+    was kept, --back restored the take from before the FIRST, and the kept revision was gone: Smoking Crown II, 1 December.) Every revision
+    keeps the take as it stands before it: the first where it has always been, each later one beside it in r<the revision its sheet
+    holds>; --back puts back the take from before the last revision that stands, says which, and run again goes one further."""
+    folder, tool = _staged(var), _tool()
+    softer, louder = tmp_path / "softer.py", tmp_path / "louder.py"
+    softer.write_text(RECIPE, encoding="utf-8")
+    louder.write_text(LOUDER, encoding="utf-8")
+    monkeypatch.setattr(tool.sheets, "perform", _performing(folder))
+    monkeypatch.setattr("freerock.studio.reaper.configure", lambda: None)
+    kept = var / "studio-demo" / "before-revise" / TRACK
+    assert tool.main([TRACK, "--recipe", str(softer)]) == 0                  # revision 2, and it is kept (nothing puts it back)
+    assert tool.main([TRACK, "--recipe", str(louder)]) == 0                  # revision 3
+    assert Sheet.load(folder / "sheet.json").revision == 3 and (folder / "lead.flac").read_bytes() == b"revision 3 performed"
+    assert (kept / "lead.flac").read_bytes() == b"as it was: lead" and Sheet.load(kept / "sheet.json").revision == 1      # the first, where it was
+    assert (kept / "r2" / "lead.flac").read_bytes() == b"revision 2 performed" and Sheet.load(kept / "r2" / "sheet.json").revision == 2
+    assert (kept / "r2" / "texture.flac").read_bytes() == b"as it was: texture" and (kept / "r2" / "track.json").is_file()   # whole
+    capsys.readouterr()
+
+    assert tool.main([TRACK, "--back"]) == 0                                 # the take of before the LAST revision: the kept one
+    back = Sheet.load(folder / "sheet.json")
+    assert back.revision == 2 and (folder / "lead.flac").read_bytes() == b"revision 2 performed"
+    assert {note.loud for note in back.parts["texture"]["harmonica"].notes} == {0.4} and back.parts["lead"]["fiddle"].notes[0].loud == 0.5
+    assert "revision 2 of its sheet is back" in capsys.readouterr().out
+    assert tool.main([TRACK, "--back"]) == 0                                 # again: one further
+    assert Sheet.load(folder / "sheet.json").revision == 1 and (folder / "lead.flac").read_bytes() == b"as it was: lead"
+    assert "revision 1 of its sheet is back" in capsys.readouterr().out
+    with pytest.raises(FileNotFoundError, match="Nothing is kept from before revision 1"):
+        tool.main([TRACK, "--back"])                                         # and no further: said, and nothing changed
+    assert (folder / "lead.flac").read_bytes() == b"as it was: lead" and not list(folder.glob("*.back"))
+    # Nothing that was kept is gone, and the revisions put back are kept too: a song is changed only beside itself.
+    assert (kept / "lead.flac").read_bytes() == b"as it was: lead" and (kept / "r2" / "lead.flac").read_bytes() == b"revision 2 performed"
+    assert (kept / "r3" / "lead.flac").read_bytes() == b"revision 3 performed" and Sheet.load(kept / "r3" / "sheet.json").revision == 3
+    assert sorted(path.name for path in kept.iterdir() if path.is_dir()) == ["r2", "r3"]
+
+
+def test_a_take_kept_already_is_not_kept_twice_and_one_performed_again_since_is_kept_beside_it(var, tmp_path, monkeypatch, capsys):
+    """A song put back and revised again stands as the take it was put back from: that is kept already. One performed again in between (a
+    lane writes a first draft again) is another take of the same revision, kept beside the first (r1), and it is the one --back returns to."""
+    folder, tool = _staged(var), _tool()
+    softer, louder = tmp_path / "softer.py", tmp_path / "louder.py"
+    softer.write_text(RECIPE, encoding="utf-8")
+    louder.write_text(LOUDER, encoding="utf-8")
+    monkeypatch.setattr(tool.sheets, "perform", lambda sheet: pytest.fail("performed at once"))
+    kept = var / "studio-demo" / "before-revise" / TRACK
+    assert tool.main([TRACK, "--recipe", str(softer), "--later"]) == 0 and tool.main([TRACK, "--back"]) == 0
+    assert tool.main([TRACK, "--recipe", str(louder), "--later"]) == 0       # revised again from the take it was put back to
+    assert not (kept / "r1").exists() and (kept / "lead.flac").read_bytes() == b"as it was: lead"
+    assert tool.main([TRACK, "--back"]) == 0
+    (folder / "lead.flac").write_bytes(b"the first draft performed again")  # by a lane, between the two revisions
+    assert tool.main([TRACK, "--recipe", str(softer), "--later"]) == 0
+    assert (kept / "r1" / "lead.flac").read_bytes() == b"the first draft performed again" and (kept / "lead.flac").read_bytes() == b"as it was: lead"
+    (folder / "lead.flac").write_bytes(b"revision 2 performed")
+    capsys.readouterr()
+    assert tool.main([TRACK, "--back"]) == 0
+    assert (folder / "lead.flac").read_bytes() == b"the first draft performed again" and Sheet.load(folder / "sheet.json").revision == 1
+    assert "revision 1 of its sheet is back" in capsys.readouterr().out
+    # Each revision put back was kept as it stood, a second and third of revision 2 beside the first.
+    assert sorted(path.name for path in kept.iterdir() if path.is_dir()) == ["r1", "r2", "r2-2", "r2-3"]
+    assert (kept / "r2-3" / "lead.flac").read_bytes() == b"revision 2 performed"
+
+
+def test_a_take_kept_before_this_with_its_revisions_between_not_kept_is_put_back_and_it_is_said(var, tmp_path, monkeypatch, capsys):
+    """What is on the drive from before 2026-12-04: one take kept, in the song's own folder, and a sheet two revisions on (the take of
+    the revision between was never kept). --back puts the one kept back, as it did, and says what was not kept. An older song kept with
+    no sheet (three were, on 24 November) is put back too."""
+    folder, tool = _staged(var), _tool()
+    kept = var / "studio-demo" / "before-revise" / TRACK
+    kept.mkdir(parents=True)
+    for name in ("sheet.json", "track.json", "lead.flac", "texture.flac"):
+        (kept / name).write_bytes((folder / name).read_bytes())
+    sheet = Sheet.load(folder / "sheet.json")
+    for what in ("a change", "another"):
+        sheet.revised(what, "a reason", by="the musician")
+    sheet.save(folder / "sheet.json")
+    (folder / "lead.flac").write_bytes(b"revision 3 performed")
+    assert tool.main([TRACK, "--back"]) == 0
+    said = capsys.readouterr().out
+    assert "revision 1 of its sheet is back" in said and "revision 2 was not kept" in said
+    assert Sheet.load(folder / "sheet.json").revision == 1 and (folder / "lead.flac").read_bytes() == b"as it was: lead"
+    assert (kept / "r3" / "lead.flac").read_bytes() == b"revision 3 performed"            # what was put back from
+    old = var / "studio" / "warcraft" / "old-song-1" / "1"
+    old.mkdir(parents=True)
+    was = var / "studio-demo" / "before-revise" / "warcraft" / "old-song-1" / "1"
+    was.mkdir(parents=True)
+    for folder_, said_ in ((old, b"levelled since"), (was, b"as it was")):
+        (folder_ / "lead.flac").write_bytes(said_)
+        (folder_ / "track.json").write_text("{}", encoding="utf-8")
+    assert tool.main(["warcraft/old-song-1/1", "--back"]) == 0
+    assert (old / "lead.flac").read_bytes() == b"as it was" and "kept with no sheet" in capsys.readouterr().out
+    assert (was / "r0" / "lead.flac").read_bytes() == b"levelled since"
+    assert tool.main(["warcraft/old-song-1/1", "--back"]) == 0                           # again: it stands as that take, not the one put back from
+    assert (old / "lead.flac").read_bytes() == b"as it was" and not (was / "r0-2").exists()
+    assert "nothing to put back" in capsys.readouterr().out
+
+
 HYMN = "warcraft/test-hymn-1/1"
 
 

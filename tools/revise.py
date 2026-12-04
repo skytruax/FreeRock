@@ -9,7 +9,14 @@ so that the two can be heard and judged at one loudness; it stays only if the nu
     ... revise.py warcraft/coast-sea-king-3/1 --swap "full choir" violins --why "Kraken Admiral, 2.74/2.53: ..." --later
         gives the tune to another instrument (`swap_of`, the proven move), by the octave nearest its home or by --octaves
     ... revise.py knight/anywhere-barroom-blues-2/2 --back
-        puts the take as it was before the revision back, and its sheet's
+        puts the take as it was before its last revision back, and its sheet's, and says which revision that is; said again, it goes
+        one revision further back
+
+Every revision keeps the take as it stands before it (`keep`), in var/studio-demo/before-revise/<style>/<family>/<take>: the first in
+that folder itself, each later one beside its files in r<the revision its sheet holds>. (2026-12-04, the audit: until then a take was
+kept only where none was kept yet, so --back after a second revision put back the take from before the first, and a revision that had
+been kept was gone: Smoking Crown II, 1 December.) --back keeps the take it puts back from in the same way, so nothing this tool writes
+over is lost, and nothing kept is ever removed by it.
 
 A revised sheet is what the song is: a lane that comes to the song again (a list of it, a re-render) performs the revised sheet,
 not a new first draft (`studio.sheet.revised_of`).
@@ -17,9 +24,11 @@ not a new first draft (`studio.sheet.revised_of`).
 from __future__ import annotations
 
 import argparse
+import filecmp
 import importlib.util
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -29,6 +38,8 @@ from freerock.studio import sheet as sheets
 from freerock.studio.score import Sheet
 
 VAR = sheets.VAR
+KEPT = ("track.json", "sheet.json", "measured.json")     # what is kept of a take beside its recordings
+LATER = re.compile(r"r(\d+)(?:-(\d+))?")                  # a later take kept: r<revision>, and r<revision>-2 for another take of that revision
 
 
 def recipe_of(path: Path):
@@ -77,6 +88,61 @@ def before_of(track: str) -> Path:
     return VAR / "studio-demo" / "before-revise" / track
 
 
+def held(folder: Path) -> int:
+    """The revision a take's sheet holds: how long its history is. 0 for a take with no sheet (an older song, staged before sheets were kept)."""
+    path = Path(folder) / "sheet.json"
+    return len(json.loads(path.read_text(encoding="utf-8")).get("history") or []) if path.is_file() else 0
+
+
+def of_take(folder: Path, every: bool = False) -> list[Path]:
+    """A take's files that are kept: its recordings, its sheet and what the desk wrote of it (every file, for a kept take that is put
+    back). Its track.json is last: a kept take is known by it, as a staged one is (the last thing a performance writes), so one half
+    copied is not taken for a take."""
+    found = [path for path in Path(folder).iterdir() if path.is_file() and (every or path.suffix == ".flac" or path.name in KEPT)]
+    return sorted(found, key=lambda path: (path.name == "track.json", path.name))
+
+
+def kept_takes(track: str) -> list[tuple[int, int, Path]]:
+    """Every take kept for a song, in the order --back goes through them from the end: (the revision its sheet holds, which take of that
+    revision, its folder). The first kept is in the song's own folder under before-revise, where the only one was until 2026-12-04; each
+    later one is beside its files in r<revision>, or r<revision>-2 and so on where a take of that revision is kept already and this is
+    another (the song was put back, performed again by a lane, and revised again)."""
+    root = before_of(track)
+    found = [(held(root), 0, root)] if (root / "track.json").is_file() else []
+    for path in root.iterdir() if root.is_dir() else ():
+        named = LATER.fullmatch(path.name)
+        if named and (path / "track.json").is_file():
+            found.append((held(path), int(named.group(2) or 1), path))
+    return sorted(found)
+
+
+def same(folder: Path, kept: Path) -> bool:
+    """Whether the take in `folder` is the one kept in `kept`: the same files, each with the same bytes. (Two files of one size and time
+    are taken for the same, as a copy leaves them; any others are read.)"""
+    mine = of_take(folder)
+    return {path.name for path in mine} == {path.name for path in of_take(kept)} and all(filecmp.cmp(path, kept / path.name) for path in mine)
+
+
+def keep(track: str) -> Path:
+    """Keeps the take as it stands, whole (copied, not linked: a performance writes over the files it has), and says where. The first take
+    kept for a song is in its folder under before-revise; a later one is beside it, in a folder named for the revision its sheet holds
+    (`kept_takes`). A take that is kept already — the latest kept of its revision, byte for byte: a song put back and revised again
+    stands as the take it was put back from — is not copied again."""
+    folder = sheets.path_of(track).parent
+    revision, root = held(folder), before_of(track)
+    mine = [each for each in kept_takes(track) if each[0] == revision]
+    if mine and same(folder, mine[-1][2]):
+        return mine[-1][2]
+    into = root
+    if (root / "track.json").is_file():
+        nth = max(each[1] for each in mine) + 1 if mine else 1
+        into = root / ("r%d" % revision if nth == 1 else "r%d-%d" % (revision, nth))
+    into.mkdir(parents=True, exist_ok=True)
+    for path in of_take(folder):
+        shutil.copy2(path, into / path.name)
+    return into
+
+
 def revised(track: str, recipe) -> tuple[Sheet, str, str, list[str]]:
     """The song's sheet with the recipe's change in it (nothing saved), what it is, why, and the parts it moved."""
     sheet = Sheet.load(sheets.path_of(track))
@@ -102,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--recipe", help="a Python file with revise(sheet) -> (what, why)")
     parser.add_argument("--dry", action="store_true", help="say what would change; change nothing")
     parser.add_argument("--later", action="store_true", help="change the sheet now; the next list that comes to the song performs it")
-    parser.add_argument("--back", action="store_true", help="put the take of before the revision back")
+    parser.add_argument("--back", action="store_true", help="put the take of before the last revision back; again, the one before that")
     parser.add_argument("--swap", nargs=2, metavar=("VOICE", "INSTRUMENT"), help="give the tune (the busiest lead voice, VOICE) to INSTRUMENT (`swap_of`)")
     parser.add_argument("--octaves", type=int, default=None, help="with --swap: by this many octaves (by default the nearest the instrument's home)")
     parser.add_argument("--why", default="", help="with --swap: why this song (what the judges gave it, what carried its tune)")
@@ -110,9 +176,21 @@ def main(argv: list[str] | None = None) -> int:
     folder = sheets.path_of(args.track).parent
     kept = before_of(args.track)
     if args.back:
-        if not (kept / "track.json").is_file():
+        takes = kept_takes(args.track)
+        if not takes:
             raise FileNotFoundError("Nothing is kept from before the revision of %s (%s)" % (args.track, kept))
-        for path in kept.iterdir():
+        # The take of before the last revision that stands: the latest kept whose sheet holds an earlier revision than the song's now.
+        # (An older song has no sheet and neither has the take kept for it: the one in the song's own folder is the one from before.)
+        standing = held(folder)
+        older = [each for each in takes if (each[0] < standing if standing else not each[1])]
+        if not older:
+            raise FileNotFoundError("Nothing is kept from before revision %d of %s (%s)" % (standing, args.track, kept))
+        revision, _, source = older[-1]
+        if same(folder, source):                # (an older song put back already: it has no revision to tell that by)
+            print("%s: it stands as the take kept from before: nothing to put back" % args.track)
+            return 0
+        aside = keep(args.track)                # (the take it is put back from, kept as every take this tool writes over is)
+        for path in of_take(source, every=True):
             shutil.copy2(path, folder / (path.name + ".back"))
             (folder / (path.name + ".back")).replace(folder / path.name)
         # (28 November: the files put back keep the times they had, and tools/gate.py takes a reading as of a take while the take's track.json
@@ -125,7 +203,18 @@ def main(argv: list[str] | None = None) -> int:
         # reading. The take put back is dated by the next whole minute, so that no reading begun before it was put back stands for it.)
         then = (int(time.time()) // 60 + 1) * 60
         os.utime(folder / "track.json", (then, then))
-        print("%s: the take of before its revision is back" % args.track)
+        if not revision:
+            print("%s: the take of before is back, an older song's, kept with no sheet" % args.track)
+        else:
+            # (What was revised before 2026-12-04 has one take kept, from before its first revision: the takes between are not there.)
+            lost = list(range(revision + 1, standing))
+            between = "" if not lost else "; revision %d was not kept as a take" % lost[0] if len(lost) == 1 \
+                else "; revisions %d to %d were not kept as takes" % (lost[0], lost[-1])
+            print("%s: revision %d of its sheet is back, the take as it stood before revision %d%s" % (args.track, revision, revision + 1, between))
+        print("  the take it was put back from is kept in %s" % aside)
+        further = [each[0] for each in older if each[0] < revision]
+        if further:
+            print("  --back again puts back revision %d" % further[-1])
         return 0
     if bool(args.recipe) == bool(args.swap):
         parser.error("say which recipe, or --swap, or --back")
@@ -137,12 +226,8 @@ def main(argv: list[str] | None = None) -> int:
     print("\n".join("  " + row for row in moved))
     if args.dry:
         return 0
-    # The take as it is, kept whole (copied, not linked: the performance writes over the files it has).
-    if not (kept / "track.json").is_file():
-        kept.mkdir(parents=True, exist_ok=True)
-        for path in folder.iterdir():
-            if path.suffix == ".flac" or path.name in ("track.json", "sheet.json", "measured.json"):
-                shutil.copy2(path, kept / path.name)
+    # The take as it is, kept whole before anything of it is written over: every revision keeps the one before it (2026-12-04).
+    keep(args.track)
     if args.later:
         sheet.save(sheets.path_of(args.track))
         print("%s: its sheet is revised and the take of before kept; the next list that comes to it performs it" % args.track)
