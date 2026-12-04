@@ -55,7 +55,7 @@ So a fight that starts is heard beginning to come up about a quarter of a second
 | day or night | `C_DateAndTime.IsDayTime` | night |
 | moments | level up, boss beaten, boss lost, died, quest handed in, achievement | a swell (or, on dying, the music winding down) |
 | loading screen, cinematic | their events | ducking, silence |
-| `/rock skip, love, ban, volume, on, off` | slash commands | the player's buttons, the volume, switching off |
+| `/rock skip, love, ban, volume, on, off` | slash commands | the player's buttons (love and ban are also Good and Bad on the whole song), the volume, switching off |
 
 Read but not used by the music yet: swimming on the surface, flying, a boss unit present, being in a group, the zone's PvP kind, instance difficulty, the game clock (see P18).
 
@@ -276,6 +276,16 @@ dynamically to match the mood in general".
 6. **Silences:** every `rest_every_minutes` (3 in the settings now) a silence is due, at the next end of a whole track,
    unless intensity is 0.74 or over. It lasts about `rest_seconds` (40 now). A fight ends it early.
 7. **Dying:** the music slows to a stop over 1.2 s, then the ember music comes in over 3 s.
+8. **A song called bad is left, and kept out** (2026-12-04: "i think we need to do an overhaul on how we do taste and
+   judgement"). The server tells every player page the verdicts that stand in a message of its own,
+   `{"type": "verdicts", "good": [...], "bad": [...]}`, the takes named by track (`<style>/<family>/<take>`), all of them
+   each time: when the page connects (after the target and before the bucket, so that the first song it chooses is not
+   one called bad) and after every verdict, from any page or the game. A take called bad is passed over wherever a song
+   is chosen, gone on with or gone back to, and one that is sounding is left on the next look, as a banned piece is. It
+   goes by the track, which a bucket built again keeps; nothing is taken out of the bucket, so a verdict taken back puts
+   the take in play again. A take called good is shown as such, and chosen as before. The page's own **Play something
+   else** tells the server `{"type": "skipped"}` as it moves on: no verdict is written for it, and the record of what was
+   heard (`var/log/hearings-YYYY-MM.jsonl`) gives it as why the song stopped.
 
 ### What the audit found (2026-11-17)
 

@@ -165,6 +165,18 @@ begins, that track plays from there (`at` is `climb`, `summit`, a piece's place,
 its opening), every part from that take, and on to its end; then the player chooses as it always
 does. It works once for each time the page is opened.
 
+**Good and Bad.** Beside the song's title on the player page are **Good** and **Bad**. One press is
+a verdict on the whole song that is sounding, and **Undo** takes it back for ten seconds after. Bad
+leaves the song at once, and it is not played again until the verdict is taken back. A phone lying
+beside the controller does the same at `http://<music machine>:8765/now`, which shows the song
+that is sounding and the last five verdicts. In the game, `/rock love` marks the song good and
+`/rock ban` calls the whole song bad.
+
+New songs are heard before they are played, on the page of songs to hear,
+`http://<music machine>:8765/listen/hear.html` (`tools/hear_page.py` writes it): each song whole,
+with its key, tempo, meter and length, and Good, Bad and Undo. A song comes into the player only
+on the listener's Good.
+
 ## How it works
 
 <p align="center">
@@ -381,6 +393,37 @@ listener, and nothing it measures has been shown to tell a song they like from o
 music sounds really terrible, i think we need to do an overhaul on how we do taste and judgement, the
 new arrangements feel random and unmusical", 4 December 2026).
 
+**Only the listener's Good brings a song in.** Since that day ("we only want new fixed shit, so
+either fix it or start over") every song is staged and rests until the listener has heard it on the
+page of songs to hear and called it good. Before every build, `tools/rest.py heard <style>` takes the
+verdicts in: a resting song with a standing Good comes back and is let in (`admitted.txt`, with the
+time of the Good), and a song in the player with a standing Bad rests under `[bad]`. A Good given
+before the song was performed again brings nothing back: that song is heard again. Where the log of
+verdicts cannot be read, nothing moves and the build stops, with the line that could not be read.
+
+The server keeps the listener's word in two logs beside its others, one JSON object a line:
+
+- `var/log/verdicts.jsonl`: every verdict, in the order given. `verdict` is `good`, `bad` or
+  `clear` (which takes one back); `from` is `page`, `phone`, `listen` (the page of songs to hear) or
+  `game`; with it the time (`at`), the song (`track`, `style`, `family`, `take`, `title`), the piece
+  of it that was sounding (`piece` of `pieces`, counted from one, and its `story` word; null where
+  the song was named) and what the game was doing (`zone`, `kinds`, `moment`; null and `[]` for a
+  song not sounding in the player). What stands for a song is its last line, and none after a
+  `clear`. The server reads it again when it starts.
+- `var/log/hearings-YYYY-MM.jsonl`: a line each time a song stopped sounding on a player page:
+  `track` and its parts, `title`, `began`, `ended`, the `seconds` it sounded, the piece it began at
+  and the one it got to (`from_piece`, `piece` of `pieces`), `why` it stopped (it ended, a skip, a
+  verdict, a silence, another style, the place or the moment changed, the page went away, the server
+  stopped; null where that is not known), the take each channel came from (`cast`) and the page's
+  address (`page`).
+
+| Route | What it does |
+|---|---|
+| `POST /api/verdict` | `{"verdict": "good" \| "bad" \| "clear", "from": "page" \| "phone" \| "listen", "track": "<style>/<family>/<take>"}` is a verdict on the whole song; without `track` it is on the song that is sounding. A track may be any staged take, in the player or resting. It answers with the song and the verdict that now stands; with 409 and a sentence when no song is sounding, 404 for a take neither staged nor in the bucket that plays, 400 for a request it cannot read, 500 when the take's `track.json` cannot be read or the verdict cannot be written |
+| `GET /api/verdicts` | The verdicts that stand: `{"good": [tracks], "bad": [tracks]}` |
+| `GET /now` | The page for a phone |
+| `GET /api/music` | The music's state; `song` is the song sounding (`track`, `title`, `style`, `piece`, `pieces`, `verdict`), and `verdicts` the last five given |
+
 The studio cannot hear, so it measures, and three models that listen can read a take
 (`tools/judges.py`; they run on this machine):
 
@@ -442,7 +485,7 @@ Rock song in 4/4, a new Warcraft song in 4/4, 6/8 or 3/4, both in minor, dorian 
 |---|---|
 | `/rock` | Opens the settings |
 | `/rock on`, `/rock off` | Turns FreeRock on or off. Off puts the game's own music back |
-| `/rock skip`, `/rock love`, `/rock ban` | Play something else; mark what is playing as loved; never play it again |
+| `/rock skip`, `/rock love`, `/rock ban` | Play something else; mark the song that is playing good; call the whole song bad, which leaves it and keeps it out until the verdict is taken back |
 | `/rock volume <0-100>` | How loud FreeRock plays |
 | `/rock gamemusic on`, `off` | Leave the game's own music on as well, or off while FreeRock is on |
 | `/rock strip top`, `bottom`, `size <1-8>`, `faint`, `bright`, `ink <10-100>`, `inset <left> [edge]` | Where the strip is, how big its squares are and how bright |
@@ -466,6 +509,8 @@ Rock song in 4/4, a new Warcraft song in 4/4, 6/8 or 3/4, both in minor, dorian 
 | `uv run --no-sync python ../tools/fresh_bucket.py <style> --beside` | Rebuilds a style's bucket from everything staged now, beside the one that plays, with the server running |
 | `uv run --no-sync python ../tools/fresh_bucket.py <style> --swap` | Puts that bucket in its place, or with `--swap-back` the one before it back. Stop the server first: it takes seconds |
 | `uv run --no-sync python ../tools/listen.py [style]` | A listening page and a mixer for every staged track, at `/listen/` |
+| `uv run --no-sync python ../tools/hear_page.py <tag> [<style>/<family>/<take> ...]` | The page of songs to hear, at `/listen/hear.html`: every take resting under the tag, and the ones named, each whole, with Good, Bad and Undo |
+| `uv run --no-sync python ../tools/rest.py heard <style> [--dry]` | Takes the listener's verdicts in, before a build: a resting song called good comes back, a song in the player called bad rests |
 | `uv run --no-sync python ../tools/soak.py [style]` | A pretend evening played through the running server and a hidden browser, to see what was chosen and whether it played cleanly |
 
 ## Staying within the rules

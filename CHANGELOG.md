@@ -31,6 +31,18 @@ dictated, where it drove the change.
 - **"new fixed songs, so fix them or delete them"**: every song made so far is out of the player, kept staged, until it is written again
   and the listener has said it is good. A style whose every song rests is now built with none and swapped in, and built again later:
   the swap had refused a bucket with no songs, and a style whose bucket was empty could not be built again.
+- **"i think we need to do an overhaul on how we do taste and judgement"**: in three weeks nothing had recorded the listener liking or
+  disliking any one song. `/rock love` and `/rock ban` need typing in a game played with a controller, love was read by nothing, and a
+  ban marked one section of a song. Good and Bad are now one press for the whole song, beside the title on the player page and on a page
+  for a phone at `/now`, with Undo for ten seconds; `/rock love` and `/rock ban` give good and bad for the whole song as well. A song
+  called bad is left at once and not played while that stands. Every verdict is a line of `var/log/verdicts.jsonl`, read again when the
+  server starts, and every song a player page sounded is a line of `var/log/hearings-YYYY-MM.jsonl`: when it began and ended, how far it
+  got, the take of each channel and why it stopped.
+- **"we only want new fixed shit, so either fix it or start over"**: a song comes into the player only on the listener's Good. New songs
+  are heard on a page of their own, `/listen/hear.html` (`tools/hear_page.py`): each whole, the newest first, with its key, tempo, meter
+  and length, and Good, Bad and Undo. Before each build `tools/rest.py heard <style>` brings back every resting song with a standing Good
+  and rests every song in the player with a standing Bad. A Good given before the song was performed again brings nothing back, a log of
+  verdicts that cannot be read stops it with the line, and no judge's reading is read.
 - An opening has its own drums. Since 17 November it had fallen into the close's branch and had the theme's groove on every other bar
   of its first half: in the orchestra's walking openings, which have no drums written, in bands' openings on one guitar before the
   sticks count the band in, and a second time over the drummer's own opening. In 278 openings, 13,986 strokes, 1,428 of them written
