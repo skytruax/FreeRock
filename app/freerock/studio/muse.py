@@ -71,15 +71,28 @@ QUICK_S = 0.28
 SLUR_LEAP = 5
 # A sheet staged before 2026-12-04 holds strengths the humanising has already moved (score.humanise: about 6% of each,
 # a note at a time), and nothing in it says what was written; so does a voice written for one of the studio's own
-# players and given to MuseScore afterwards. Read as they stood, one in five of the first-voice notes of six takes came
-# under another dynamic mark than as written (a mark is about 6 dB on the violins and 10 on the horns), the lines
-# written at one level changed mark 626 times where 36 changes were written, and 109 accents were written where the
-# writer had 74, none of them on the same note. Such a line is known by this: a writer says the same strength again and
-# again (in every written line of the six takes at least 32 notes in 100 have theirs in common with another), and after
-# the humanising hardly two notes have the same (5 in 100 at the most, where it was stopped at full strength). It is
-# read by what its notes have in common (`_in_common`), and no accent is written on it.
+# players and given to MuseScore afterwards (a band that covers a song from its seventh take on gives the harmonica's tune
+# to a trumpet or a viola after the humanising), and so do House's leads, which House humanises itself (4% of each
+# strength, 3 ms of each time). Read as they stood, one in five of the first-voice notes of six takes came under another
+# dynamic mark than as written (a mark is about 6 dB on the violins and 10 on the horns), the lines written at one level
+# changed mark 626 times where 36 changes were written, and 109 accents were written where the writer had 74, none of
+# them on the same note. Such a line is known by this: a writer says the same strength again and again (in every written
+# line of the six takes at least 32 notes in 100 have theirs in common with another), and after the humanising hardly two
+# notes have the same (5 in 100 at the most, where it was stopped at full strength). But a writer may also give every
+# note a strength of its own (two choir lines of 8 and 20 notes in other takes; House's brass, guitar and harp shaped by
+# where each note stands), and such a line was read as humanised too: 46 to 70 of 565 to 700 notes of House's came under
+# another mark than as written. So a line is also known by its times: the humanising moves each note's time by a draw of
+# its own, and hardly two notes of it begin at the same distance from the grid of HUMANISED_GRID parts of a beat, where a
+# writer's begin on it, or at a few places off it said again and again (a tuplet, a swing). A humanised line is read by
+# what its notes have in common (`_in_common`), and no accent is written on it. (Of six ways of reading one tried on the
+# six takes as staged, this one leaves the fewest notes under another mark than as written: 12.3%, from 19.2% read as they
+# stood, and the lines written at one level change mark 42 times. Levels written closer than HUMANISED_REACH are read as
+# one: House's leads, a brass and two electric pianos in nine takes, whose marks went to and fro 144 to 170 times in about
+# 300 notes, hold one, and the brass's strong and weak notes, written 13% apart, are no longer told apart.)
 HUMANISED_FEW = 8              # notes: a shorter line cannot be told, and is read as it stands
-HUMANISED_SHARE = 7            # ...a longer one is humanised where fewer than one note in this many has its strength in common with another
+HUMANISED_SHARE = 7            # ...a longer one is humanised where fewer than one note in this many has its strength in common with another,
+                               # and fewer than one in this many begins at the same distance from the grid as another
+HUMANISED_GRID = 48            # parts of a beat: a sixty-fourth's and a sixth's
 HUMANISED_ABOUT = 16           # notes either side that a note of such a line is read with
 HUMANISED_REACH = 0.15         # ...those of them within this share of its strength: two and a half times the humanising's 6%
 
@@ -264,10 +277,15 @@ def _mark(loud: float) -> int:
     return next(index for index, (under, _) in enumerate(MARKS) if loud < under)
 
 
-def _humanised(strengths: list[float]) -> bool:
-    """Whether a line's strengths have been through the humanising: hardly one of them is said twice."""
-    said = Counter(strengths)
-    return len(strengths) >= HUMANISED_FEW and sum(1 for strength in strengths if said[strength] > 1) * HUMANISED_SHARE < len(strengths)
+def _humanised(strengths: list[float], starts: list[float]) -> bool:
+    """Whether a line has been through a humanising, which moves each note's strength and time
+    by a draw of its own: hardly one of its strengths is said twice, and hardly two of its notes
+    begin at the same distance from the grid (HUMANISED_GRID)."""
+    def few_alike(values: list[float]) -> bool:
+        said = Counter(values)
+        return sum(1 for value in values if said[value] > 1) * HUMANISED_SHARE < len(values)
+    return (len(strengths) >= HUMANISED_FEW and few_alike(strengths)
+            and few_alike([round(start * HUMANISED_GRID - round(start * HUMANISED_GRID), 6) for start in starts]))
 
 
 def _in_common(strengths: list[float]) -> list[float]:
@@ -297,12 +315,22 @@ _DYNAMIC = '<direction placement="below"><direction-type><dynamics><%s/></dynami
 _WEDGE = '<direction placement="below"><direction-type><wedge type="%s" number="1"/></direction-type></direction>'
 
 
+# (2026-12-04.) Notes begun together on paper are each moved a few milliseconds by the humanising, so they came here in
+# any order: a chord took its strength from whichever of its notes came first, and a held note and a chord begun with it
+# took each other's voice (a staff's dynamics are the first voice's). With the strengths of MuseScore's parts left as
+# written (score.humanise), a riff's power chord, its root written at 0.39 and its fifth at 0.32, still went from one mark
+# to another and back, a solo's double stops lost the six accents written on them, and 1.9% of six takes' first-voice
+# notes came under another mark than as written. Notes are now taken in the order of the division they are written on,
+# and there as in a sheet that was not humanised: longest, then lowest, then first written (a sheet's notes on the grid
+# are taken in the same order as before). Of the same six takes' 32,998 first-voice notes, none now comes under another
+# mark than as written, and all 74 written accents are kept.
 def _events(notes: list[Note]) -> list[list[list]]:
     """The notes as voices of a staff: in each voice, events that do not overlap, each
-    [start, length, pitches, strength, seconds long as written], in divisions. Notes begun
-    together with the same length are one chord."""
+    [start, length, pitches, strength, beats long as written], in divisions. Notes begun
+    together with the same length are one chord, as strong as its longest note and of
+    those its lowest, whichever of them the humanising began first."""
     voices: list[list[list]] = []
-    for note in sorted(notes, key=lambda each: (each.start, -each.length, each.pitch)):
+    for note in sorted(notes, key=lambda each: (int(round(each.start * DIVISIONS)), -each.length, each.pitch)):
         start = int(round(note.start * DIVISIONS))
         length = max(int(round(note.length * DIVISIONS)), 1)
         for voice in voices:
@@ -345,7 +373,7 @@ def score(part: str, notes: list[Note], *, bpm: float, way: str = "", swells: li
     beat_s = 60.0 / bpm
     # A line that has been through the humanising is read by what its notes have in common (HUMANISED_FEW), before
     # the writer's swell is laid on it; one whose strengths are as written is read exactly as it stands.
-    humanised = _humanised([event[3] for event in voices[0]])
+    humanised = _humanised([event[3] for event in voices[0]], [note.start for note in notes])
     if humanised:
         for event, strength in zip(voices[0], _in_common([event[3] for event in voices[0]])):
             event[3] = strength

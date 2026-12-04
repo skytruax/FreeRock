@@ -161,9 +161,45 @@ def test_a_line_written_at_one_level_keeps_one_mark_through_the_humanising(monke
     assert [index for index, note in enumerate(sounding(text)) if "<accent/>" in note] == [3, 20]         # (0.565 over the mp of 0.43, 0.98 over the ff of 0.84)
 
 
+def test_a_chord_is_read_alike_whichever_of_its_notes_the_humanising_began_first():
+    # Sixteen double stops, the lower note written stronger than the upper, the ninth struck harder than the rest. The
+    # humanising begins each note a few milliseconds early or late of its own, so now one note of a chord comes first
+    # and now the other. Before, a chord was as strong as whichever came first: the marks went to and fro and the
+    # accent was lost (one in five notes of a riff's power chords and a solo's double stops came under another mark).
+    def stops(first) -> list[Note]:
+        out = []
+        for index in range(16):
+            for pitch, loud in ((43, 0.565 if index == 8 else 0.43), (50, 0.45 if index == 8 else 0.35)):
+                out.append(Note(1.0 + index * 0.5 - (0.004 if pitch == first(index) else 0.0), 0.5, pitch, loud))
+        return out
+
+    def accents(text: str) -> list[int]:
+        return [index for index, note in enumerate(sounding(text)) if "<accent/>" in note]
+
+    as_written = muse.score("Violoncellos", stops(lambda index: None), bpm=QUICK)
+    assert dynamics(as_written) == ["mp"] and accents(as_written) == [8]
+    for first in (lambda index: 50, lambda index: 50 if index % 2 else 43, lambda index: 43):
+        text = muse.score("Violoncellos", stops(first), bpm=QUICK)
+        assert dynamics(text) == ["mp"] and accents(text) == [8]
+
+
+def test_a_line_written_with_a_strength_for_every_note_is_read_as_written():
+    # House shapes its brass, guitars and harps note by note, and a choir's line may be written so: every strength its
+    # own, every note on the grid. Taken for humanised by its strengths alone, such a line lost its accents, and 46 to 70
+    # of 565 to 700 notes of House's lines came under another mark than as written. A humanising moves the times too.
+    shaped = [Note(1.0 + index * 0.5, 0.5, 60 + index % 5, 0.565 if index == 20 else 0.43 + 0.0005 * index) for index in range(40)]
+    text = muse.score("Violoncellos", shaped, bpm=QUICK)
+    assert dynamics(text) == ["mp"] and [index for index, note in enumerate(sounding(text)) if "<accent/>" in note] == [20]
+    # The same line with each note a few milliseconds early or late, as a humanising leaves it, is read by what its
+    # notes have in common, and no accent is written on it.
+    moved = [Note(note.start + random.Random(index).gauss(0.0, 0.01), note.length, note.pitch, note.loud) for index, note in enumerate(shaped)]
+    text = muse.score("Violoncellos", moved, bpm=QUICK)
+    assert dynamics(text) == ["mp"] and "<accent/>" not in text
+
+
 def humanised_before(notes: list[Note], seed: int) -> list[Note]:
-    """Notes as a sheet staged before 2026-12-04 holds them: each strength moved by the humanising."""
-    return [Note(note.start, note.length, note.pitch, loud) for note, (_, loud) in zip(notes, as_it_was(notes, seed, 0.0, 100.0))]
+    """Notes as a sheet staged before 2026-12-04 holds them: each time and strength moved by the humanising."""
+    return [Note(start, note.length, note.pitch, loud) for note, (start, loud) in zip(notes, as_it_was(notes, seed, 0.007, 100.0))]
 
 
 def test_a_sheet_staged_with_humanised_strengths_is_read_by_what_its_notes_have_in_common():
