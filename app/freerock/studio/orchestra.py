@@ -5631,6 +5631,22 @@ class Take:
         joiners = [name for name in dict.fromkeys((solo, mate)) if name not in strong[:2]] \
             if CALM_ARRIVAL_JOINS and not ch.band and calm(ch.role, ch.busy) else []
 
+        def landing(name: str, run: Line, goal: int, floor: int, at: float, key: Key, chords: list[Chord], first: float,
+                    blue: bool) -> tuple[Line, int] | None:
+            """Where a rise's run comes to rest under `goal`, the first note its player sings next, in the player's range and over
+            `floor`: the run, or as much of its end as can be, and the octave it is sung at; None where none of it can (`run_up`)."""
+            for skip in range(len(run.notes)):
+                mine = Line(run.notes[skip:])
+                def placed(octave: int, mine: Line = mine) -> list:
+                    return self.sing("lead", name, mine, at, key, chords, first, octave=octave, blue=blue, dry=True)
+                octave = min((0, -1, 1), key=lambda each: abs(goal - 2 - placed(each)[-1][2]))
+                notes = placed(octave)
+                if 0 <= goal - notes[-1][2] <= 5 and notes[0][2] >= floor:
+                    return mine, octave
+            return None
+
+        lowered: list[tuple] = []           # the runs of a low character's singers, read again once every part is written (below)
+
         for place, (section, first, key, chords) in enumerate(self.spans):
             bars, part = section.bars, section.sings
             sung_first, under_it, counter_to = chorus[section.whose or "first"]
@@ -5660,7 +5676,17 @@ class Take:
                 under that: a seventh over the note the tune then began on, in 78.8% of the voices that went on to sing it, takes 1 and 2
                 of every eighth family; and 61.1% of its notes of a beat or longer were off the chord.) It stops a step under the first
                 note of what the next part sings first (the second theme, where that is the chorus), in the octave whoever sings on will
-                sing it in; and where its notes are a beat long it climbs the notes of the bar's chord, not the scale."""
+                sing it in; and where its notes are a beat long it climbs the notes of the bar's chord, not the scale. Whoever does not
+                sing on runs where the run always ran.
+                (2026-12-04, the same day: moved down an octave for everyone, into the lowest notes of a player's range, the runs broke
+                what is done to a part once it is written. Over the same takes, in a low character's song a voice whose tune sits at A4
+                or over is sung an octave down where all but a few of its notes can go (`sing_low`): a run's lowest could not, so 27
+                voices stayed an octave up through the song, and in 57 of 828 runs of a voice that sings on and 52 of 886 of one that
+                does not the run came apart, its first notes an octave over the rest (1 and 2 before). And of the 680 first and second
+                takes of the slow Warcraft families of the orchestra's own, 5 had their tune given to the violins otherwise
+                (`lift_low_tune`), and 7 others had 14 notes of it, a run's lowest, put an octave out of the line there. Now: 2 voices,
+                no run apart, the violins' tunes as they were; a voice that goes on waits for the tune without a run at 17.7% of the
+                rises, 14.5% before.)"""
                 room = beats - self.breath
                 step = min(self.pulse / 2 if fam.bpm < 110 else self.pulse, room / 2)
                 count = max(int(round(room / step)), 2)
@@ -5674,30 +5700,32 @@ class Take:
                 run = Line([(index * step, step, rungs[index], 0.7 + 0.3 * index / count) for index in range(count)])
                 among = tuple(players)
                 blue = bool(ch.band) and "lead guitar" in among
-
-                def ends(name: str, line: Line, octave: int) -> float:
-                    return self.sing("lead", name, line, first + (bars - 1) * beats, key, chords, first, octave=octave, blue=blue, dry=True)[-1][2]
+                at, loud = first + (bars - 1) * beats, self.hard(section.level[1])
 
                 running: list[tuple[str, Line, int]] = []
-                for name in players if after is not None else ():
-                    # Where this player's tune will begin: whoever sings on (the strong, and a calm arrival's joiners) in the octave
-                    # they sing it in, anyone else as if they did in their own; a light arrival's second player a third above it.
+                for name in players:
+                    if after is None or not (name in strong[:2] or (after[0].sings == "arrival" and name in joiners)):
+                        # Whoever does not sing on lands on nothing of its own: it runs the whole run where the rise's run always ran,
+                        # an octave over the run of whoever sings on, its last note a step under the tune's first note an octave up.
+                        running.append((name, run, 1))
+                        continue
+                    # Where this player's tune will begin: in the octave they sing it in; a light arrival's second player a third above it.
                     nxt, nxt_first, nxt_key, nxt_chords = after
-                    sings_on = name in strong[:2] or (nxt.sings == "arrival" and name in joiners)
                     above = nxt.sings == "arrival" and ch.light and not ch.band and name in strong[1:2]
                     goal = self.sing("lead", name, tune_next.moved(steps=2) if above else tune_next, nxt_first, nxt_key, nxt_chords, nxt_first,
-                                     octave=octave_of(name, strong[0]) if sings_on and name != strong[0] else 0, blue=blue, dry=True)[0][2]
+                                     octave=octave_of(name, strong[0]) if name != strong[0] else 0, blue=blue, dry=True)[0][2]
                     # A player whose range ends over the run's first notes joins it where it can, and one that has no note of it
-                    # under where its tune begins waits for the tune.
-                    for skip in range(count):
-                        mine = Line(run.notes[skip:])
-                        octave = min((0, -1, 1), key=lambda each: abs(goal - 2 - ends(name, mine, each)))
-                        if 0 <= goal - ends(name, mine, octave) <= 5:
-                            running.append((name, mine, octave))
-                            break
-                # (Where nobody can, or nothing follows, they all run as the run is written: a rise does not end on a silent bar.)
+                    # under where its tune begins waits for the tune. Nor does the run go into the lowest minor third of the player's
+                    # range, where quick notes speak late and dull.
+                    inst = INSTRUMENTS[name]
+                    found = landing(name, run, goal, inst.low + 3, at, key, chords, first, blue)
+                    if found is not None:
+                        running.append((name, *found))
+                        if ch.low and not inst.wired:
+                            lowered.append((name, run, goal, at, key, chords, first, blue, loud))
+                # (Where nobody can, they all run as the run is written: a rise does not end on a silent bar.)
                 for name, mine, octave in running or [(name, run, 0) for name in players]:
-                    sing(name, mine, bars - 1, self.hard(section.level[1]), octave=octave, among=among)
+                    sing(name, mine, bars - 1, loud, octave=octave, among=among)
 
             if part == "open":
                 # A hint of the first theme: its first two bars, alone, and again from someone else.
@@ -5960,6 +5988,29 @@ class Take:
                     since = min(home + 2, bars - 1)
                     last = Line([(0.0, (bars - since) * beats + beats * 0.5, self.rest, 0.6)])
                     sing(solo, last, since, self.hard(section.level[1], 0.9))
+
+        # (2026-12-04) In a low character's song a voice whose tune sits at A4 or over is sung an octave down once the take is written,
+        # where all but a few of its notes can go (`sing_low`). A run that comes to rest under that voice's tune goes down with it, all
+        # of it, or not at all: where sing_low will move the voice, or would but for its runs, a run whose notes cannot all go down out
+        # of the lowest minor third is sung again over that, as much of its end as can be, or the player waits for the tune. (Its
+        # lowest notes left behind, the run came apart, its first notes an octave over the rest; where they were more than a few, the
+        # whole voice stayed an octave up through the song.)
+        def moves(pitches: list[int], inst: Instrument) -> bool:
+            """Whether sing_low moves a voice of these notes an octave down, as it reads them."""
+            pitches = sorted(pitches)
+            return bool(pitches) and pitches[len(pitches) // 2] >= LOW_TOP and sum(pitch - 12 >= inst.low for pitch in pitches) >= 0.97 * len(pitches)
+
+        for name, run, goal, at, key, chords, first, blue, loud in lowered:
+            voice, inst = self.voices["lead"][name], INSTRUMENTS[name]
+            ran = [entry[3] for entry in lowered if entry[0] == name]        # (when each of its runs begins)
+            rest = [note.pitch for note in voice.notes if not any(when - 1e-6 <= note.start < when + beats - 1e-6 for when in ran)]
+            mine = [note for note in voice.notes if at - 1e-6 <= note.start < at + beats - 1e-6]
+            if not (moves([note.pitch for note in voice.notes], inst) or moves(rest, inst)) or all(note.pitch - 12 >= inst.low + 3 for note in mine):
+                continue                                                    # (the run stays with the voice, wherever it is sung)
+            voice.notes = [note for note in voice.notes if not at - 1e-6 <= note.start < at + beats - 1e-6]
+            found = landing(name, run, goal, inst.low + 15, at, key, chords, first, blue)
+            if found is not None:
+                self.sing("lead", name, found[0], at, key, chords, first, loud=loud, octave=found[1], blue=blue)
 
     # --- the pad -----------------------------------------------------------------------------
     def texture(self) -> None:

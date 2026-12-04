@@ -229,7 +229,7 @@ def test_where_the_tune_is_quoted_its_long_notes_and_its_last_are_notes_of_the_c
 def test_a_rise_runs_up_to_the_note_the_tune_begins_with():
     # The last bar of a build or a climb runs up to where the tune will begin: whoever leads the arrival ends the run a step under its
     # first note of the tune (a third or a fourth, where the run's notes are a beat long and climb the chord). It ended a seventh over.
-    landed = 0
+    landed, others = 0, 0
     for name, number in (("infernal-ash-march-1", 1), ("pastoral-lullaby-1", 2), ("pastoral-village-dance-1", 1), ("regal-cathedral-1", 1),
                          ("marsh-fever-swamp-1", 2), ("anywhere-leaden-sky-1", 1)):
         take = orchestra.Take(family_called(name), number)
@@ -248,7 +248,68 @@ def test_a_rise_runs_up_to_the_note_the_tune_begins_with():
             if run[-1].length >= LONG:
                 assert all(note.pitch % 12 in under(note.start) for note in run), name            # beat-long notes climb the chord
             landed += 1
-    assert landed >= 5
+            # Whoever runs with it and does not sing on lands on nothing of its own: it runs the whole run where the run always ran, an
+            # octave over the run of whoever sings on, and ends it under the tune's first note by name. (Moved down with the others, it
+            # moved the middle of its part, and with it the octave a low character's voice is sung in; and a player that could not
+            # reach the run's first notes there ran only a part of it.)
+            room = take.beats - take.breath
+            step = min(take.pulse / 2 if take.fam.bpm < 110 else take.pulse, room / 2)
+            count = max(int(round(room / step)), 2)
+            for tag, voice in tunes(take).items():
+                mine = within(voice, last - take.beats, last)
+                if not mine or tag in take.strong[:2] or any(abs(note.start - last) < 1e-3 for note in voice.notes):
+                    continue
+                assert len(mine) == count, "%s: %s runs %d notes of the %d" % (name, tag, len(mine), count)
+                assert all(a.pitch <= b.pitch for a, b in zip(mine, mine[1:])), name
+                assert (begins[0].pitch - mine[-1].pitch) % 12 in range(0 if take.ch.band else 1, 6), name
+                others += 1
+    assert landed >= 5 and others >= 2
+
+
+def test_a_run_keeps_out_of_the_lowest_notes_of_its_players_range():
+    # A run a sixth under where a trombone's or the horns' tune begins came down to their lowest notes, E2 to F#2, where quick notes speak
+    # late and dull; and where a slow song's tune is given to the violins an octave up (`lift_low_tune`), the violins could not play
+    # those and had them an octave up, out of the run: 14 notes in 7 of the 680 first and second takes of the slow Warcraft families.
+    checked = 0
+    for name, number in (("highland-smelter-ward-3", 1), ("haunted-marrow-road-1", 2), ("frozen-hoarfrost-host-3", 2)):
+        take = orchestra.Take(family_called(name), number)
+        for section, first, last, key, under in parts(take):
+            if section.sings not in ("build", "climb"):
+                continue
+            for tag, voice in tunes(take).items():
+                run = within(voice, last - take.beats, last)
+                if run and any(abs(note.start - last) < 1e-3 for note in voice.notes):         # whoever sings on
+                    assert min(note.pitch for note in run) >= orchestra.INSTRUMENTS[voice.instrument].low + 3, (name, section.part, tag, run[0].pitch)
+                    checked += 1
+    assert checked >= 4
+
+
+def test_a_low_characters_voice_sung_an_octave_down_takes_its_run_with_it():
+    # A low character's voice whose tune sits at A4 or over is sung an octave down once the take is written (`sing_low`), where all but a
+    # few of its notes can go. Run a sixth under where its tune begins, the run's lowest notes could not go: where they were more than a
+    # few the whole voice stayed an octave up through the song (27 voices over takes 1 and 2 of every eighth family), and where they were
+    # fewer the run came apart, its first notes an octave over the rest (57 of 828 runs of a voice that sings on, 52 of 886 of one that
+    # does not; 1 and 2 as it was). The run goes down with the tune or is not sung: it comes to rest under the tune's first note an
+    # octave down, all of it, or the player waits for the tune (the choir of haunted-requiem-4, its tune beginning at D3, in the lowest
+    # minor third of the choir's range).
+    landed = 0
+    for name, number, tag in (("haunted-requiem-4", 1, "choir"), ("frozen-ice-fields-4", 2, "violins slow"), ("coast-tide-cave-4", 2, "violins slow"),
+                              ("marsh-fever-swamp-2", 1, "clarinet"), ("frozen-hoarfrost-host-3", 2, "brass")):
+        take = orchestra.Take(family_called(name), number)
+        voice = take.voices["lead"][tag]
+        pitches = sorted(note.pitch for note in voice.notes)
+        assert take.ch.low and pitches[len(pitches) // 2] < orchestra.LOW_TOP, (name, tag, pitches[len(pitches) // 2])
+        for section, first, last, key, under in parts(take):
+            if section.sings not in ("build", "climb"):
+                continue
+            run = within(voice, last - take.beats, last)
+            assert all(b.pitch - a.pitch >= -2 for a, b in zip(run, run[1:])), (name, tag, section.part, [note.pitch for note in run])
+            begins = [note for note in voice.notes if abs(note.start - last) < 1e-3]
+            if run and begins:
+                assert 1 <= begins[0].pitch - run[-1].pitch <= 5, (name, tag, section.part, run[-1].pitch, begins[0].pitch)
+                assert run[0].pitch >= orchestra.INSTRUMENTS[voice.instrument].low + 3, (name, tag, section.part, run[0].pitch)
+                landed += 1
+    assert landed >= 4
 
 
 # --- the ending ----------------------------------------------------------------------------------
