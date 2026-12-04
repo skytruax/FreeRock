@@ -4786,11 +4786,35 @@ def guitar_solo(rng: random.Random, tune: Line, bars: int, beats: float, pulse: 
     return Line(out)
 
 
-def blues(pitch: int, tonic: int) -> int:
+def blues(pitch: int, tonic: int, chord: tuple[int, ...] = ()) -> int:
+    """A note of a band's lead guitar bent on to the key's five blues notes (BLUES; "acdc for knight rock", 2026-11-16): a colour between
+    the chord's notes, never in place of one. `chord` is the notes of the chord sounding under it, 0 to 11, its root first.
+
+    (2026-12-04, the audit of the writer: every note was bent, whatever the chord, after the line was written. Over takes 1 and 2 of every
+    eighth family, 120 band takes: 28.8% of the notes the tune wrote on their chord were moved off it; the notes the guitar's bars begin on
+    were off their chord in 26.5%, where the tune's own are in 2.2%, and in phrygian in 31.1%, the key's second and sixth, the roots and
+    fifths of its chords, bent to the key note and its fifth. Vulture Colossus: D and A held under the E-flat chord nine beats of twelve.)
+    A note of the chord stays. Any other goes to the nearest of the five, the lower first, that is not a semitone over a note of the chord
+    nor a tritone over its root; where there is none it stays as written."""
+    if pitch % 12 in chord:
+        return pitch
     for move in (0, -1, 1, -2, 2):
-        if (pitch + move - tonic) % 12 in BLUES:
-            return pitch + move
+        bent = pitch + move
+        if (bent - tonic) % 12 not in BLUES:
+            continue
+        if not move or not chord or bent % 12 in chord or ((bent - 1) % 12 not in chord and (bent - chord[0]) % 12 != 6):
+            return bent
     return pitch
+
+
+def third_over(pitch: int, key: Key, chord: Chord) -> int:
+    """The note a twin guitar plays over a note of the lead's: a third above it, major or minor, whichever is a note of the chord sounding;
+    where neither is, whichever is a note of the key as that chord has it; and of two that are, the one among the key's five blues notes.
+    (2026-12-04: the twin was the tune two steps up, bent on its own after, `blues`: a third from the lead on 45.1% of the notes they began
+    together, a fourth on 30.9%, a second on 23.9%. It is built on the notes the lead plays.)"""
+    sounding = {key.pitch(step % 7, 60, chord) % 12 for step in chord.steps}
+    scale = {key.pitch(step, 60, chord) % 12 for step in range(7)}
+    return min((pitch + 3, pitch + 4), key=lambda each: (each % 12 not in sounding, each % 12 not in scale, (each - key.tonic) % 12 not in BLUES, each))
 
 
 # The small percussion: what may join a theme the second time round without crowding it.
@@ -5245,23 +5269,81 @@ class Take:
         """How hard a note is struck for how hard the music is being played."""
         return min(max(0.16 + 0.8 * level * weight, 0.05), 1.0)          # pianissimo to fortissimo ("more dynamic")
 
-    def fit(self, line: Line, chord: Chord, aim: float = 0.0) -> Line:
-        """A fragment of a tune moved bodily so that it begins on a note of a chord, as near
-        to `aim` scale steps away as it can."""
-        first = line.notes[0][2]
-        notes = {step % 7 for step in chord.steps}
-        moves = [move for move in range(-9, 10) if (first + move) % 7 in notes]
-        return line.moved(steps=min(moves, key=lambda move: abs(move - aim)))
+    def fit(self, line: Line, chords: list[Chord] | Chord, aim: float | None = 0.0, then: int | None = None) -> Line:
+        """A bar or two of a tune quoted over other chords than it was written over; `chords` are the bars it is sung over. It is moved
+        bodily so that it begins on a note of its first bar's chord, as near to `aim` scale steps away as it can.
+
+        (2026-12-04, the audit of the writer: that was all. Only a fragment's first note was looked at, and its last was written to lead
+        into a bar that is not sung here. In the opening, the build, the climb and the close, over takes 1 and 2 of every eighth family,
+        418 takes: 35.9% of the notes of a beat or longer were off the chord under them, 10.9% a semitone over one of its notes or a
+        tritone over its root, and 59.0% of the fragments ended off their chord.) A later bar of it is moved the least it can be, a step
+        at the most under a chord of three notes, for its first note to be a note of the chord under it; a note of a beat or longer
+        left off its chord moves on to it, as the tune's own long notes sit on theirs (`theme`), a step or two (`settled`); and its last
+        note comes to rest on the chord, on the way to `then`, the note the tune goes on to. `aim` None: it stays where the tune has it,
+        every bar of it, and only its long notes and its last are set on their chords (the theme's cadence in the close)."""
+        under = [chords] if isinstance(chords, Chord) else list(chords)
+        notes = line.notes
+
+        def on(bar: int) -> set[int]:
+            return {step % 7 for step in under[min(bar, len(under) - 1)].steps}
+
+        def settled(step: int, chord: set[int], before: int | None, after: int | None, toward: int | None) -> int:
+            """A note of a chord for a note that is off it. Where the note led by step into the note after it, one that still does (the
+            cadence's last step home: C before D over an E-flat chord goes to the E-flat over the D); else one on the way to `toward`;
+            else one within a third that is not the note before it or the note after it again, so that a moved note does not make
+            three of a kind; else the nearest, and of two as near the upper."""
+            found = [step + move for move in (1, -1, 2, -2, 3, -3) if (step + move) % 7 in chord]
+            leads = after is not None and abs(step - after) == 1
+            return min(found, key=lambda each: (leads and abs(each - after) != 1, toward is not None and (each - step) * (toward - step) <= 0,
+                                                each in (before, after) or abs(each - step) > 2, abs(each - step), each == before, each == after,
+                                                -each))
+
+        whole = 0
+        if aim is not None:
+            moves = [move for move in range(-9, 10) if (notes[0][2] + move) % 7 in on(0)]
+            whole = min(moves, key=lambda move: abs(move - aim))
+        out: list[tuple[float, float, int, float]] = []
+        move, here = whole, 0
+        went: dict[int, int] = {}               # where each long note of this bar went: one that comes again goes the same way
+        for index, (start, length, step, weight) in enumerate(notes):
+            bar = int(start / self.beats + 1e-6)
+            chord = on(bar)
+            before = out[-1][2] if out else None
+            if bar != here:
+                here, went = bar, {}
+                if aim is not None:
+                    move = whole + min((each for each in (0, -1, 1, -2, 2, -3, 3) if (step + whole + each) % 7 in chord),
+                                       key=lambda each: (abs(each), step + whole + each == before, each))
+            step += move
+            if step % 7 not in chord and index == len(notes) - 1:
+                step = settled(step, chord, before, None, then + move if then is not None else None)
+            elif step % 7 not in chord and length >= 1.0:
+                if step not in went:
+                    went[step] = settled(step, chord, before, notes[index + 1][2] + move, None)
+                step = went[step]
+            out.append((start, length, step, weight))
+        return Line(out)
 
     def sing(self, channel: str, name: str, line: Line, at: float, key: Key, chords: list[Chord], first: float,
-             loud: float = 1.0, octave: int = 0, tag: str = "", even: float = 0.0) -> None:
-        """Gives a line to an instrument, in its register. `chords` are the bars of the part of
-        the story the line is in, which begins at `first`."""
+             loud: float = 1.0, octave: int = 0, tag: str = "", even: float = 0.0, blue: bool | None = None, dry: bool = False) -> list[list[float]]:
+        """Gives a line to an instrument, in its register, and says what it was given: (start, length, pitch, loud) for each note.
+        `chords` are the bars of the part of the story the line is in, which begins at `first`. `blue`: the line is bent as a band's
+        lead guitar bends it (`blues`); left unsaid, a band's lead guitar's is and nobody else's. A solo never is. `dry`: nothing is
+        written down, only said."""
         inst = INSTRUMENTS[name]
         def chord_at(beat: float) -> Chord:
             return chords[min(max(int((beat - first) / self.beats + 1e-6), 0), len(chords) - 1)]
         near = inst.home + 12 * octave
         pitches = [key.pitch(step, near, chord_at(at + start)) for start, _, step, _ in line.notes]
+        if blue is None:
+            blue = bool(self.ch.band) and name == "lead guitar"
+        if blue and tag != " solo":
+            # (2026-12-04: the bend was made last, on the lead guitar alone, with a guard that left a note unbent where the bend would
+            # leave the guitar's range (2026-11-23), so whoever sang the line beside it had other notes: a semitone from the guitar's on
+            # 29.9% of the notes they began together at the arrivals and summits, 120 band takes.) The line is bent before it is put in
+            # anyone's range, by its notes and its chords alone, so that everyone it is given to has the same notes, octaves apart.
+            pitches = [blues(pitch, key.tonic, tuple(key.pitch(step % 7, 60, chord) % 12 for step in chord.steps))
+                       for pitch, chord in zip(pitches, (chord_at(at + start) for start, _, _, _ in line.notes))]
         shift = 0
         while max(pitches) + shift > inst.high:
             shift -= 12
@@ -5278,13 +5360,10 @@ class Take:
             # `even`: how far the line keeps its strength from note to note (at the big moments the tune does not dip
             # to mezzo-forte between its accents).
             weight = weight + (1.0 - weight) * even
-            if self.ch.band and name == "lead guitar" and tag != " solo":
-                bent = blues(pitch, key.tonic)
-                # (2026-11-23: the bend is made after the line is put in the guitar's range, and could take its top note out of it.)
-                pitch = bent if inst.low <= bent <= inst.high else pitch
             placed.append([at + start, length * (0.96 if inst.held else 1.0), pitch, min(weight * loud, 1.0)])
-        for start, length, pitch, weight in placed:
+        for start, length, pitch, weight in () if dry else placed:
             self.voice(channel, name, tag).add(start, length, pitch, weight)
+        return placed
 
     def answer(self) -> None:
         """A band's lead guitar answers its own long notes (LEAD_ANSWERS, `_answered`), over its whole part once it is written,
@@ -5535,36 +5614,102 @@ class Take:
             close goes an octave above."""
             return 1 if second in HIGH and INSTRUMENTS[second].home - INSTRUMENTS[first].home < 7 else 0
 
-        for section, first, key, chords in self.spans:
+        def quoted(line: Line, since: int, until: int, under: list[Chord], aim: float | None = 0.0) -> Line:
+            """The bars of a tune from `since` up to `until`, set on the chords they are sung over here (`fit`), which is told the note
+            the tune goes on to after them."""
+            then = next((step for start, _, step, _ in line.notes if start >= until * beats - 1e-6), None)
+            return self.fit(line.cut(since * beats, until * beats), under, aim, then)
+
+        def begins(after: Section) -> Line:
+            """What the part after a rise sings first, as the arrival and the summit choose it below, and not yet said (`next_of`)."""
+            whose = after.whose if ch.form else "first"
+            if after.sings == "arrival" and ways:
+                return ways[whose][said[whose] % len(ways[whose])]
+            return chorus[after.whose or "first"][0][0]
+
+        # (In a calm piece the rise's singers go on with the strongest at the first arrival, CALM_ARRIVAL_JOINS: see the arrival.)
+        joiners = [name for name in dict.fromkeys((solo, mate)) if name not in strong[:2]] \
+            if CALM_ARRIVAL_JOINS and not ch.band and calm(ch.role, ch.busy) else []
+
+        for place, (section, first, key, chords) in enumerate(self.spans):
             bars, part = section.bars, section.sings
             sung_first, under_it, counter_to = chorus[section.whose or "first"]
 
-            def sing(name: str, line: Line, bar: float, loud: float, octave: int = 0, tag: str = "") -> None:
+            def sing(name: str, line: Line, bar: float, loud: float, octave: int = 0, tag: str = "", among: tuple[str, ...] = ()) -> list:
                 even = 0.55 if part in ("arrival", "summit") and tag != " under" else 0.0
-                self.sing("lead", name, line, first + bar * beats, key, chords, first, loud=loud, octave=octave, tag=tag, even=even)
+                # (2026-12-04) `among` is whoever sings this line at the same time: where a band's lead guitar is one of them, all of
+                # them have the line as the guitar bends it (`Take.sing`), the same notes octaves apart.
+                blue = bool(ch.band) and "lead guitar" in (name, *among)
+                return self.sing("lead", name, line, first + bar * beats, key, chords, first, loud=loud, octave=octave, tag=tag, even=even,
+                                 blue=blue)
+
+            def twin(name: str, sung: list, loud: float) -> None:
+                """Twin guitars: over each note the lead was given, a third (`third_over`); the whole statement an octave down, a sixth
+                under the lead, where a third over its top would be out of the guitar's range."""
+                inst = INSTRUMENTS[name]
+                over = [third_over(int(pitch), key, chords[min(max(int((start - first) / beats + 1e-6), 0), len(chords) - 1)])
+                        for start, _, pitch, _ in sung]
+                down = 12 if max(over) > inst.high else 0
+                voice = self.voice("lead", name, " twin")
+                for (start, length, _, weight), pitch in zip(sung, over):
+                    voice.add(start, length, pitch - down if pitch - down >= inst.low else pitch - down + 12, weight * loud)
 
             def run_up(players: list[str]) -> None:
-                """The last bar of a rise runs up the scale to where the tune will begin, and
-                stops short of the bar line: a breath before the arrival."""
+                """The last bar of a rise runs up to the note the tune will begin with, and stops short of the bar line: a breath before
+                the arrival. (2026-12-04, the audit of the writer: it ran to the first theme's first note and an octave, and stopped a step
+                under that: a seventh over the note the tune then began on, in 78.8% of the voices that went on to sing it, takes 1 and 2
+                of every eighth family; and 61.1% of its notes of a beat or longer were off the chord.) It stops a step under the first
+                note of what the next part sings first (the second theme, where that is the chorus), in the octave whoever sings on will
+                sing it in; and where its notes are a beat long it climbs the notes of the bar's chord, not the scale."""
                 room = beats - self.breath
                 step = min(self.pulse / 2 if fam.bpm < 110 else self.pulse, room / 2)
                 count = max(int(round(room / step)), 2)
-                top = tune.notes[0][2] + 7
-                run = Line([(index * step, step, top - (count - index), 0.7 + 0.3 * index / count) for index in range(count)])
-                for name in players:
-                    sing(name, run, bars - 1, self.hard(section.level[1]))
+                after = self.spans[place + 1] if place + 1 < len(self.spans) else None
+                tune_next = begins(after[0]) if after is not None else tune
+                top = tune_next.notes[0][2]
+                rungs = [top - (count - index) for index in range(count)]
+                if step >= 1.0:
+                    sounding = {note % 7 for note in chords[bars - 1].steps}
+                    rungs = [each for each in range(top - 7 * count, top) if each % 7 in sounding][-count:]
+                run = Line([(index * step, step, rungs[index], 0.7 + 0.3 * index / count) for index in range(count)])
+                among = tuple(players)
+                blue = bool(ch.band) and "lead guitar" in among
+
+                def ends(name: str, line: Line, octave: int) -> float:
+                    return self.sing("lead", name, line, first + (bars - 1) * beats, key, chords, first, octave=octave, blue=blue, dry=True)[-1][2]
+
+                running: list[tuple[str, Line, int]] = []
+                for name in players if after is not None else ():
+                    # Where this player's tune will begin: whoever sings on (the strong, and a calm arrival's joiners) in the octave
+                    # they sing it in, anyone else as if they did in their own; a light arrival's second player a third above it.
+                    nxt, nxt_first, nxt_key, nxt_chords = after
+                    sings_on = name in strong[:2] or (nxt.sings == "arrival" and name in joiners)
+                    above = nxt.sings == "arrival" and ch.light and not ch.band and name in strong[1:2]
+                    goal = self.sing("lead", name, tune_next.moved(steps=2) if above else tune_next, nxt_first, nxt_key, nxt_chords, nxt_first,
+                                     octave=octave_of(name, strong[0]) if sings_on and name != strong[0] else 0, blue=blue, dry=True)[0][2]
+                    # A player whose range ends over the run's first notes joins it where it can, and one that has no note of it
+                    # under where its tune begins waits for the tune.
+                    for skip in range(count):
+                        mine = Line(run.notes[skip:])
+                        octave = min((0, -1, 1), key=lambda each: abs(goal - 2 - ends(name, mine, each)))
+                        if 0 <= goal - ends(name, mine, octave) <= 5:
+                            running.append((name, mine, octave))
+                            break
+                # (Where nobody can, or nothing follows, they all run as the run is written: a rise does not end on a silent bar.)
+                for name, mine, octave in running or [(name, run, 0) for name in players]:
+                    sing(name, mine, bars - 1, self.hard(section.level[1]), octave=octave, among=among)
 
             if part == "open":
                 # A hint of the first theme: its first two bars, alone, and again from someone else.
                 at = min(1, bars - 1)
-                sing(solo, self.fit(tune.cut(0, min(2, bars) * beats), chords[at]), at, self.hard(section.level[0], 0.9))
+                sing(solo, quoted(tune, 0, min(2, bars - at), chords[at:at + 2]), at, self.hard(section.level[0], 0.9))
                 if bars >= 6:
                     at = bars // 2 + 1
-                    sing(mate, self.fit(tune.cut(0, 2 * beats), chords[at], aim=rng.choice((-3, 2, 4))), at,
+                    sing(mate, quoted(tune, 0, 2, chords[at:at + 2], aim=rng.choice((-3, 2, 4))), at,
                          self.hard(self.level(section, at), 0.85))
                 if bars >= 14:
                     at = bars * 3 // 4 + 1
-                    sing(third, self.fit(tune.cut(0, 2 * beats), chords[at], aim=rng.choice((-2, 3))), at,
+                    sing(third, quoted(tune, 0, 2, chords[at:at + 2], aim=rng.choice((-2, 3))), at,
                          self.hard(section.level[1], 0.85))
             elif part == "rest":
                 pass                                               # (the riff has it)
@@ -5619,8 +5764,8 @@ class Take:
                         sing(third, told.cut(0, half), bar, loud)
                         sing(answering, told.cut(half, whole), bar + period // 2, loud)
                     else:
-                        sing(solo, told, bar, loud)
-                        sing(mate, told if ways else again, bar, loud * 0.9, octave=1 if mate != solo else -1)
+                        sing(solo, told, bar, loud, among=(mate,))
+                        sing(mate, told if ways else again, bar, loud * 0.9, octave=1 if mate != solo else -1, among=(solo,))
                     if full and index >= 1 and not ch.band and ch.under:
                         # From its second statement the theme has a slower line under it (2026-11-16, played: "not
                         # enough instruments in each track"): it is stated alone once, then the band fills in.
@@ -5643,8 +5788,8 @@ class Take:
                         if INSTRUMENTS[other].held and other != partner:
                             sing(other, under_b, bar, loud * 0.7, tag=" under")
                     else:
-                        sing(other, told, bar, loud)
-                        sing(partner, told if ways else again_b, bar, loud * 0.9, octave=1 if partner != other else -1)
+                        sing(other, told, bar, loud, among=(partner,))
+                        sing(partner, told if ways else again_b, bar, loud * 0.9, octave=1 if partner != other else -1, among=(other,))
                     already = index % 3 == 1 and INSTRUMENTS[other].held and other != partner
                     if full and index >= 1 and not already and not ch.band and ch.under:
                         below = ch.under[(index + 1) % len(ch.under)]
@@ -5653,12 +5798,13 @@ class Take:
             elif part == "build":
                 # The first theme's first bar and its second, turn about, each time a little
                 # higher; more players as it goes, and closer together.
-                motifs, bar, count, players = [tune.cut(0, beats), tune.cut(beats, 2 * beats)], 0, 0, [solo]
+                bar, count, players = 0, 0, [solo]
                 while bar < bars - 1:
                     along = bar / bars
-                    piece = self.fit(motifs[count % 2 if along < 0.6 else 0], chords[bar], aim=round(along * 6) - 2)
+                    which = count % 2 if along < 0.6 else 0
+                    piece = quoted(tune, which, which + 1, chords[bar:bar + 1], aim=round(along * 6) - 2)
                     for name in players:
-                        sing(name, piece, bar, self.hard(self.level(section, bar), 0.95))
+                        sing(name, piece, bar, self.hard(self.level(section, bar), 0.95), among=tuple(players))
                     if along >= 0.4 and mate not in players:
                         players.append(mate)
                     if along >= 0.7 and strong[0] not in players:
@@ -5669,20 +5815,19 @@ class Take:
             elif part == "arrival":
                 # The first arrival: the first theme from whoever is strongest, a second strong
                 # player joining for the second time round, and a slower line underneath; in a calm
-                # piece the rise's singers on with the strongest the first time (CALM_ARRIVAL_JOINS).
-                joiners = [name for name in dict.fromkeys((solo, mate)) if name not in strong[:2]] \
-                    if CALM_ARRIVAL_JOINS and not ch.band and calm(ch.role, ch.busy) else []
+                # piece the rise's singers on with the strongest the first time (CALM_ARRIVAL_JOINS, `joiners`).
                 for index, (bar, full) in enumerate(turns(bars)):
                     use = next_of(section.whose if ch.form else "first", sung_first[index % 3 if full else 0])
                     use = use if full else use.cut(half, whole)
                     loud = self.hard(section.level[0])
-                    sing(strong[0], use, bar, loud)
+                    second = len(strong) > 1 and full and (index >= 1 or ch.weight >= 0.9 or not ch.band)
+                    sing(strong[0], use, bar, loud, among=strong[1:2] if second else ())
                     for name in (joiners if index == 0 else ()):
                         sing(name, use, bar, loud * 0.8, octave=octave_of(name, strong[0]))
-                    if len(strong) > 1 and full and (index >= 1 or ch.weight >= 0.9 or not ch.band):
+                    if second:
                         # (In light music the second player has the tune a third above, not the same notes.)
                         sing(strong[1], use.moved(steps=2) if ch.light and not ch.band else use, bar, loud * 0.92,
-                             octave=octave_of(strong[1], strong[0]))
+                             octave=octave_of(strong[1], strong[0]), among=strong[:1])
                     if ch.under and full:
                         sing(ch.under[0], under_it, bar, loud * 0.75, tag=" under")
             elif part == "valley":
@@ -5711,20 +5856,20 @@ class Take:
                 # The climb. First the second theme's opening, handed from one player to another
                 # and back; then the first theme's first bar, higher each time and closer
                 # together, the strong players coming in one by one.
-                opening, motifs = tune_b.cut(0, 2 * beats), [tune.cut(0, beats), tune.cut(beats, 2 * beats)]
                 pair = [other, next((name for name in (mate, solo, third) if name != other), other)]
                 turn, bar, count = bars // 3, 0, 0
                 while bar + 2 <= turn:
-                    piece = self.fit(opening, chords[bar], aim=round(4 * bar / max(turn, 1)) - 3)
+                    piece = quoted(tune_b, 0, 2, chords[bar:bar + 2], aim=round(4 * bar / max(turn, 1)) - 3)
                     sing(pair[count % 2], piece, bar, self.hard(self.level(section, bar), 0.9))
                     bar += 2
                     count += 1
                 bar, count, players = turn, 0, [solo]
                 while bar < bars - 1:
                     along = bar / bars
-                    piece = self.fit(motifs[count % 2 if along < 0.75 else 0], chords[bar], aim=round((along - 0.33) * 9) - 2)
+                    which = count % 2 if along < 0.75 else 0
+                    piece = quoted(tune, which, which + 1, chords[bar:bar + 1], aim=round((along - 0.33) * 9) - 2)
                     for name in players:
-                        sing(name, piece, bar, self.hard(self.level(section, bar), 0.95))
+                        sing(name, piece, bar, self.hard(self.level(section, bar), 0.95), among=tuple(players))
                     if along >= 0.5 and mate not in players:
                         players.append(mate)
                     if along >= 0.66 and strong[0] not in players:
@@ -5776,16 +5921,16 @@ class Take:
                         self.solo_bars = bar + length
                         self.solo_key = key
                         continue
-                    sing(strong[0], use, bar, loud)
+                    sung = sing(strong[0], use, bar, loud, among=strong[1:2])
                     if len(strong) > 1:
-                        sing(strong[1], use, bar, loud * 0.95, octave=octave_of(strong[1], strong[0]))
+                        sing(strong[1], use, bar, loud * 0.95, octave=octave_of(strong[1], strong[0]), among=strong[:1])
                     if full:
                         both = index >= 1 or not several
                         for name in below:
                             sing(name, counter_to if both else under_it, bar, loud * (0.85 if both else 0.8), tag=" under")
                     if ch.band and INSTRUMENTS[strong[0]].wired:
-                        # Twin guitars: the tune again a third above it.
-                        sing(strong[0], use.moved(steps=2), bar, loud * 0.8, tag=" twin")
+                        # Twin guitars: the tune again a third above it, on the notes the lead was given (`twin`).
+                        twin(strong[0], sung, 0.8)
                     if not ch.band and not ch.dark and full and (index % 2 == 1 or not several):
                         top = "piccolo" if self.heavy else "glock"
                         sing(top, use, bar, loud * 0.6, octave=1 if self.heavy else 0)
@@ -5793,17 +5938,28 @@ class Take:
                 # The close: the first theme's opening once more, a memory of the second, the
                 # first theme's last two bars, and the key note held.
                 if bars >= 6:
-                    sing(mate, self.fit(tune.cut(0, 2 * beats), chords[0]), 0, self.hard(section.level[0], 0.8))
+                    sing(mate, quoted(tune, 0, 2, chords[0:2]), 0, self.hard(section.level[0], 0.8))
                 if bars >= 12:
                     at = bars // 2 - 1
-                    sing(other, self.fit(tune_b.cut(0, 2 * beats), chords[at], aim=-2), at, self.hard(self.level(section, at), 0.8))
+                    sing(other, quoted(tune_b, 0, 2, chords[at:at + 2], aim=-2), at, self.hard(self.level(section, at), 0.8))
+                # (2026-12-04, the audit of the writer: the cadence was moved bodily to begin on a note of the close's chord, `fit`, and
+                # the note it comes home on moved with it: held three beats a step from the key note, its seventh or its second, in 46.2%
+                # of takes 1 and 2 of every eighth family, and off the chord under it in 55.3%; where the close holds its colour chord two
+                # bars before the key chord, the key note itself fell on the colour chord.) The cadence stays where the theme has it, and
+                # begins in the fourth bar from the end, as it did, where the bar after that is the key chord's, and a bar later where
+                # the key chord comes only then: the theme's last note, the key note, is sung over the key chord. In the bar before it
+                # only a note of a beat or longer that is off the close's chord moves, on to it (`fit`).
                 home = max(bars - 4, 0)
-                sing(solo, self.fit(tune.cut(whole - 2 * beats, whole), chords[home], aim=0), home,
+                if bars >= 4 and chords[home + 1].root % 7 and not chords[home + 2].root % 7:
+                    home += 1
+                sing(solo, quoted(tune, period - 2, period, chords[home:home + 2], aim=None), home,
                      self.hard(self.level(section, home), 0.85))
                 if bars >= 3:
-                    # The last note, held: the key note, or where the take leaves the story open, its fifth.
-                    last = Line([(0.0, min(2, bars - home - 1) * beats + beats * 0.5, self.rest, 0.6)])
-                    sing(solo, last, bars - 2, self.hard(section.level[1], 0.9))
+                    # The last note, held from the bar after the cadence to half a bar past the end: the key note, or where the take
+                    # leaves the story open, its fifth.
+                    since = min(home + 2, bars - 1)
+                    last = Line([(0.0, (bars - since) * beats + beats * 0.5, self.rest, 0.6)])
+                    sing(solo, last, since, self.hard(section.level[1], 0.9))
 
     # --- the pad -----------------------------------------------------------------------------
     def texture(self) -> None:
