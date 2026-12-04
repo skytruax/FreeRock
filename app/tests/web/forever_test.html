@@ -103,6 +103,7 @@ async function render(seconds, options) {
   const engine = new FreeRockForever(ctx, makeLoader(options.kind || "tones", options.fetched),
                                      { limiter: options.limiter === true, random: options.random || seeded(7), cue: options.cue,
                                        report: options.report, memory: options.memory, lend: options.lend === true });
+  if (options.bad) await engine.setBad(options.bad);      // the takes the listener has called bad, as the page says them first
   await engine.setTarget(options.target || mix(1));
   await engine.setBucket(bucket);
   await engine.start();
@@ -1280,6 +1281,44 @@ tests.pieceBan = async () => {
   const moved = run.engine.log.find((entry) => pieceOf(entry) !== banned);
   return { banned, movedAt: moved ? moved.at : null, later: [...new Set(later)],
            quietest: quietest(run.data, 14, 28), typical: rms(run.data, 3, 8) };
+};
+
+// A take the listener has called bad, told by its track (2026-12-04): it is passed over where songs are chosen though the
+// same bucket plays it otherwise; one made ready to follow is not played; one that is sounding is left on the next bar
+// line, without a hole; and taken back, it is in play again.
+tests.pieceBadTake = async () => {
+  const take = (name, windows) => [
+    { id: name + "0", track: "test/" + name + "/1", story: "open", place: 0, then: name + "1", windows },
+    { id: name + "1", track: "test/" + name + "/1", story: "close", place: 1, phase: name + "0", windows }];
+  const songs = (run) => {
+    const out = [];
+    for (const entry of [...run.engine.log].sort((a, b) => a.at - b.at)) if (out[out.length - 1] !== pieceOf(entry)[0]) out.push(pieceOf(entry)[0]);
+    return out;
+  };
+  const three = () => [...take("a", 1), ...take("b", 1), ...take("c", 1)];
+  const without = await render(100, { bucket: makePieces("unjudged", three()), tickEvery: 1.0, random: seeded(5) });
+  const passed = await render(100, { bucket: makePieces("judged", three()), tickEvery: 1.0, random: seeded(5), bad: ["test/b/1"] });
+  // The song made ready to follow the first (its last piece is in its last seconds) is called bad before it has begun.
+  let ready = null;
+  const dropped = await render(24, { bucket: makePieces("ready", three()), random: seeded(5), cue: { track: "test/a/1" },
+    script: [[10.2, async (engine) => { ready = engine.next && engine.next.piece ? engine.next.piece.meta.track : null; await engine.setBad([ready]); }]] });
+  const name = ready ? ready.split("/")[1] : "", other = name === "b" ? "c" : "b";
+  // The song that is sounding is called bad in its ninth second, and that is taken back in its twentieth.
+  let sounding = null, whileBad = null;
+  const bucket = makePieces("sounding", [...take("x", 6), ...take("y", 6)]);
+  const left = await render(40, { bucket, script: [
+    [9.2, async (engine) => { sounding = engine.status().piece.track; await engine.setBad([sounding]); }],
+    [15, (engine) => { whileBad = engine.status().pieces; }],
+    [20.2, (engine) => engine.setBad([])]] });
+  const moved = left.engine.log.find((entry) => "test/" + pieceOf(entry)[0] + "/1" !== sounding);
+  return { without: songs(without), passed: songs(passed), ready,
+           readyHeard: strength(dropped.data, 18, 20, TONE["ready-" + name + "0-rhythm1-w0"]),
+           otherHeard: strength(dropped.data, 18, 20, TONE["ready-" + other + "0-rhythm1-w0"]),
+           acrossHandover: quietest(dropped.data, 12, 22), steady: rms(dropped.data, 4, 8), droppedLate: dropped.engine.late,
+           sounding, movedAt: moved ? moved.at : null,
+           later: [...new Set(left.engine.log.filter((entry) => entry.at > 12.5).map((entry) => "test/" + pieceOf(entry)[0] + "/1"))],
+           quietest: quietest(left.data, 14, 38), typical: rms(left.data, 3, 8), late: left.engine.late,
+           whileBad, afterwards: left.engine.status().pieces };
 };
 
 // Pieces switched off in the middle of one: the music goes over to the loose phrases and stays there.

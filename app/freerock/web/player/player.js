@@ -19,6 +19,8 @@
   const unsent = [];            // problems met while the server could not be reached, sent once it can be
   const UNSENT = 200;           // as many of them as are kept; how many more there were is said
   let unkept = 0;
+  // The takes each verdict stands for, by track, as the server last said (see "the verdict" below).
+  let standing = { good: new Set(), bad: new Set() };
 
   // Anything that goes wrong is shown on the page and sent to the server, never dropped: what goes wrong while the server
   // is away waits for it (2026-11-23: those had stayed on the page, and no log ever had them).
@@ -119,6 +121,7 @@
       engine = new FreeRockForever(ctx, phraseLoader, { report: problem, memory: heard, cue: cueAsked(), cueSpent: forgetCue,
                                                        lend: lendAsked() });
       engine.setVolume(volume());
+      await engine.setBad(Array.from(standing.bad));      // before the first song is chosen: none of them is one called bad
       if (target) await engine.setTarget(target);
     }
     await engine.setBucket(bucket);
@@ -172,6 +175,11 @@
     }
     if (message.type === "bucket") await useBucket(message);
     else if (message.type === "retired" && engine) { engine.dropClips(message.key, message.ids); musicLine(); }
+    else if (message.type === "verdicts") {
+      // The verdicts that stand, all of them: a take called bad is left on the look that follows and not chosen again.
+      standing = { good: new Set(message.good || []), bad: new Set(message.bad || []) };
+      if (engine) await engine.setBad(message.bad || []);
+    }
     else if (message.type === "target") {
       target = message.target;
       if (engine) await engine.setTarget(target);
@@ -220,8 +228,73 @@
     if (engine && engine.testSpeakers) engine.testSpeakers((name) => { $("speakerNow").textContent = name ? "now: " + name : ""; });
   });
   $("skip").addEventListener("click", () => {
-    if (engine) engine.skip().catch((error) => problem(String(error)));
+    if (!engine) return;
+    // (The server is told, for its record of what was heard: why the song that is sounding stops here.)
+    if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "skipped" }));
+    engine.skip().catch((error) => problem(String(error)));
   });
+
+  // --- the verdict -------------------------------------------------------------------------------
+  // One press says whether the song that is sounding is good or bad (2026-12-04: "the music sounds really terrible, i
+  // think we need to do an overhaul on how we do taste and judgement"; no page took a verdict, and the game's commands
+  // need typing in a game played with a controller). The server records it for the whole take and tells every page
+  // what stands: a take called bad is left at once and not played while that stands. What was recorded is said for ten
+  // seconds with a way back, which names the song, since another may be sounding by then.
+  const UNDO_MS = 10000;
+  let saidTimer = null;
+  let sending = false;          // a verdict is on its way: a second press waits for its answer
+
+  // A song's title, from the piece of it that plays: a piece is called "<the song> (<its word in the story>)".
+  function songTitle(piece) {
+    const title = String(piece.title || piece.track), ending = " (" + piece.story + ")";
+    return piece.story && title.endsWith(ending) ? title.slice(0, -ending.length) : title;
+  }
+
+  function showSong(piece) {
+    const sounding = piece && piece.track ? { track: piece.track, title: songTitle(piece) } : null;
+    const stands = !sounding ? null : standing.good.has(sounding.track) ? "good" : standing.bad.has(sounding.track) ? "bad" : null;
+    $("song").textContent = sounding ? sounding.title : "No song is sounding";
+    for (const verdict of ["good", "bad"]) {
+      $(verdict).disabled = !sounding;
+      $(verdict).setAttribute("aria-pressed", stands === verdict ? "true" : "false");
+    }
+  }
+
+  function sayVerdict(text, undo) {
+    clearTimeout(saidTimer);
+    $("verdictSaid").hidden = !text;
+    $("verdictText").textContent = text || "";
+    $("undo").hidden = !undo;
+    $("undo").onclick = undo || null;
+    if (text) saidTimer = setTimeout(() => sayVerdict(""), UNDO_MS);
+  }
+
+  async function sendVerdict(verdict, track) {
+    const body = { verdict: verdict, from: "page" };
+    if (track) body.track = track;
+    const response = await fetch("/api/verdict", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                   body: JSON.stringify(body) });
+    if (!response.ok) {
+      const why = await response.text();
+      sayVerdict("Not recorded: " + why);
+      // (That no song is sounding is an answer; anything else is a fault, and goes to the server's log as well.)
+      if (response.status !== 409) problem("The verdict was not recorded (" + response.status + "): " + why);
+      return;
+    }
+    const recorded = await response.json(), name = recorded.title || recorded.track;
+    if (verdict === "clear") sayVerdict("Taken back: " + name + " has no verdict.");
+    else sayVerdict("Recorded: " + name + " is " + verdict + ".", () => press("clear", recorded.track));
+  }
+  function press(verdict, track) {
+    if (sending) return;
+    sending = true;
+    sendVerdict(verdict, track).catch((error) => {
+      sayVerdict("Not recorded: the server could not be reached.");
+      problem("The verdict could not be sent: " + describe(error));
+    }).then(() => { sending = false; });
+  }
+  $("good").addEventListener("click", () => press("good"));
+  $("bad").addEventListener("click", () => press("bad"));
 
   // --- the style ---------------------------------------------------------------------------------
   // Three kinds of music, each with a bucket of its own: the one in force is what is played.
@@ -311,6 +384,7 @@
     $("decks").textContent = up.join(", ") || "none";
     // A written piece: what it is called and how far through it the music is.
     const piece = status.resting ? null : status.piece;
+    showSong(piece);
     $("pieceRow").hidden = !piece;
     if (piece) {
       const clock = (seconds) => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");

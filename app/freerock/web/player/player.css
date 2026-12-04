@@ -1,11 +1,13 @@
 :root {
   --bg: #f6f4ef; --card: #fffdf8; --ink: #22201c; --soft: #6b665d; --line: #ded8cb;
   --accent: #a4441c; --fill: #c4672f; --warn-bg: #fbe3d6; --warn-ink: #7a2a12;
+  --good: #2e7d4f; --bad: #b3362b;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #131216; --card: #1e1c22; --ink: #ece8e1; --soft: #a39d93; --line: #35323a;
     --accent: #f08a54; --fill: #d9733d; --warn-bg: #4a2418; --warn-ink: #ffd4c2;
+    --good: #2f8a57; --bad: #c2402f;
   }
 }
 * { box-sizing: border-box; }
@@ -40,3 +42,18 @@ summary { cursor: pointer; font-weight: 600; }
 .styles { display: flex; flex-wrap: wrap; gap: 8px; }
 .styles button { flex: 1 1 8rem; }
 .styles button.chosen { outline: 2px solid currentColor; font-weight: 700; }
+
+/* The song that is sounding and the listener's verdict on it: two large buttons beside its title, the one that stands
+   outlined; under them what was recorded, with its way back. */
+.verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 6px; }
+.verdict .song { flex: 1 1 11rem; margin: 0; font-size: 1.3rem; font-weight: 600; overflow-wrap: anywhere; }
+.verdict button { flex: 0 0 auto; min-width: 6.5rem; padding: 16px 22px; font-size: 1.25rem; font-weight: 700; }
+.verdict button.good { background: var(--good); border-color: var(--good); }
+.verdict button.bad { background: var(--bad); border-color: var(--bad); }
+.verdict button[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
+.verdict button:disabled { opacity: 0.45; cursor: default; }
+.said { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 2.9rem; }
+.said[hidden] { display: none; }
+.said button.quiet { margin-top: 0; }
+/* On a narrow screen the title has a line to itself and the two buttons share the next, side by side. */
+@media (max-width: 480px) { .verdict .song { flex-basis: 100%; } .verdict button { flex: 1 1 0; } }

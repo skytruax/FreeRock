@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#131216">
+<title>FreeRock: good or bad</title>
+<!-- The page for a phone lying beside the controller (http://<the server>:8765/now): what is sounding, one press for
+     Good or Bad, a way back, and the last five verdicts. 2026-12-04: the game is played with a controller, and a verdict
+     that needs typing was given four times in three weeks. One file, nothing else to load; it asks the server what is
+     sounding every few seconds (GET /api/music) and sends a verdict with POST /api/verdict. -->
+<style>
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body { margin: 0; background: #131216; color: #ece8e1; font: 19px/1.4 system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  main { max-width: 600px; margin: 0 auto; padding: 18px 16px 32px; }
+  p { margin: 6px 0; }
+  .soft { color: #a39d93; }
+  h1 { margin: 4px 0 2px; font-size: 2rem; line-height: 1.15; overflow-wrap: anywhere; }
+  h2 { margin: 28px 0 6px; font-size: 1.05rem; font-weight: 600; color: #a39d93; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0 10px; }
+  button { font: inherit; color: #fff; border: 0; border-radius: 16px; cursor: pointer; touch-action: manipulation; }
+  .buttons button { min-height: 9.5rem; font-size: 2.1rem; font-weight: 700; }
+  #good { background: #2f8a57; }
+  #bad { background: #c2402f; }
+  button[aria-pressed="true"] { outline: 4px solid #ece8e1; outline-offset: 3px; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  #said { min-height: 4.6rem; display: flex; align-items: center; gap: 12px; }
+  #saidText { flex: 1 1 auto; overflow-wrap: anywhere; }
+  #undo { flex: 0 0 auto; min-height: 4rem; padding: 0 26px; font-size: 1.3rem; font-weight: 700; background: #4a4652; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: 3.4rem 4.2rem 1fr; gap: 8px; padding: 9px 0; border-top: 1px solid #35323a; }
+  li .good { color: #6fcf97; font-weight: 700; }
+  li .bad { color: #f08a7a; font-weight: 700; }
+  li .title { overflow-wrap: anywhere; }
+  #trouble { background: #4a2418; color: #ffd4c2; border-radius: 12px; padding: 10px 14px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <p id="style" class="soft">FreeRock</p>
+  <h1 id="title">Asking the server…</h1>
+  <p id="stands" class="soft">&nbsp;</p>
+
+  <div class="buttons">
+    <button id="good" type="button" aria-pressed="false" disabled>Good</button>
+    <button id="bad" type="button" aria-pressed="false" disabled>Bad</button>
+  </div>
+  <div id="said" role="status">
+    <span id="saidText"></span>
+    <button id="undo" type="button" hidden>Undo</button>
+  </div>
+
+  <p id="trouble" hidden></p>
+
+  <h2>The last verdicts</h2>
+  <ol id="last"></ol>
+  <p id="none" class="soft">None yet.</p>
+</main>
+<script>
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const EVERY_MS = 3000;        // how often the server is asked what is sounding
+  const UNDO_MS = 10000;        // how long what was recorded is said, with its way back
+  let song = null;              // the song that is sounding, as the server last said: { track, title, style, piece, pieces, verdict }
+  let busy = false;             // a verdict is on its way: no second one until it is answered
+  let saidTimer = null;
+
+  // What goes wrong is said on the page: there is nobody else to tell.
+  function trouble(text) {
+    $("trouble").hidden = !text;
+    $("trouble").textContent = text || "";
+  }
+
+  function say(text, undo) {
+    clearTimeout(saidTimer);
+    $("saidText").textContent = text || "";
+    $("undo").hidden = !undo;
+    $("undo").onclick = undo || null;
+    if (text) saidTimer = setTimeout(() => say(""), UNDO_MS);
+  }
+
+  function buttons() {
+    $("good").disabled = $("bad").disabled = busy || !song;
+    $("good").setAttribute("aria-pressed", song && song.verdict === "good" ? "true" : "false");
+    $("bad").setAttribute("aria-pressed", song && song.verdict === "bad" ? "true" : "false");
+  }
+
+  function clock(at) {
+    const when = new Date(at);
+    return isNaN(when) ? "" : String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0");
+  }
+
+  function cell(kind, text) {
+    const span = document.createElement("span");
+    span.className = kind;
+    span.textContent = text;
+    return span;
+  }
+
+  // What the server says of the music: the song that is sounding with the verdict that stands for it, and the last
+  // verdicts given, the newest first.
+  function show(music) {
+    song = music.song || null;
+    $("style").textContent = song ? song.style + (song.piece && song.pieces ? ", part " + song.piece + " of " + song.pieces : "") : "FreeRock";
+    $("title").textContent = song ? song.title || song.track : "No song is sounding";
+    $("stands").textContent = !song ? "A verdict is for the song that is sounding."
+      : song.verdict ? "You called it " + song.verdict + "." : "No verdict yet.";
+    buttons();
+    const last = music.verdicts || [];
+    $("none").hidden = last.length > 0;
+    // (Laid out with the oldest calls there are for it: a phone's browser may be years behind a desk's.)
+    $("last").textContent = "";
+    for (const each of last) {
+      const row = document.createElement("li");
+      row.appendChild(cell("soft", clock(each.at)));
+      row.appendChild(cell(each.verdict, each.verdict === "clear" ? "undone" : each.verdict));
+      row.appendChild(cell("title", (each.title || each.track) + " (" + each.from + ")"));
+      $("last").appendChild(row);
+    }
+  }
+
+  async function look() {
+    try {
+      const response = await fetch("/api/music", { cache: "no-store" });
+      if (!response.ok) throw new Error("it answered " + response.status + ": " + await response.text());
+      show(await response.json());
+      trouble("");
+    } catch (error) {
+      trouble("The FreeRock server cannot be asked what is sounding: " + (error && error.message || error));
+    }
+  }
+
+  // One press: the server records the verdict for the song that is sounding and answers with the song it was. A
+  // verdict taken back names that song, since another may be sounding by then.
+  async function send(verdict, track) {
+    if (busy) return;
+    busy = true;
+    buttons();
+    try {
+      const body = { verdict: verdict, from: "phone" };
+      if (track) body.track = track;
+      const response = await fetch("/api/verdict", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                     body: JSON.stringify(body) });
+      if (!response.ok) {
+        say("Not recorded: " + await response.text());
+      } else {
+        const recorded = await response.json(), name = recorded.title || recorded.track;
+        if (verdict === "clear") say("Taken back: " + name + " has no verdict.");
+        else say("Recorded: " + name + " is " + verdict + ".", () => send("clear", recorded.track));
+      }
+    } catch (error) {
+      say("Not recorded: the FreeRock server could not be reached (" + (error && error.message || error) + ").");
+    } finally {
+      busy = false;
+      buttons();
+    }
+    await look();
+  }
+
+  $("good").addEventListener("click", () => send("good"));
+  $("bad").addEventListener("click", () => send("bad"));
+  setInterval(look, EVERY_MS);
+  // A phone's browser slows a page it is not showing: asked again the moment it is looked at.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) look(); });
+  look();
+})();
+</script>
+</body>
+</html>

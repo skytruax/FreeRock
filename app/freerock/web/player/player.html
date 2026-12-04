@@ -24,6 +24,14 @@
   <section class="card">
     <h2 id="where">Waiting for the game</h2>
     <p id="music" class="soft">No music loaded yet.</p>
+    <!-- The song that is sounding and the listener's verdict on it, in one press. -->
+    <div class="verdict">
+      <p id="song" class="song">No song is sounding</p>
+      <button id="good" type="button" class="good" aria-pressed="false" disabled>Good</button>
+      <button id="bad" type="button" class="bad" aria-pressed="false" disabled>Bad</button>
+    </div>
+    <p id="verdictSaid" class="said" role="status" hidden><span id="verdictText"></span>
+      <button id="undo" type="button" class="quiet" hidden>Undo</button></p>
     <dl>
       <div><dt>Playing</dt><dd id="section">nothing</dd></div>
       <div id="pieceRow" hidden><dt>Piece</dt><dd id="piece">none</dd></div>

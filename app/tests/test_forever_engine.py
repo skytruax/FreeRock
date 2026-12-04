@@ -735,6 +735,26 @@ async def test_a_banned_piece_is_left_at_once(results):
     assert ban["quietest"] >= 0.5 * ban["typical"], "the music stopped when the piece was banned"
 
 
+async def test_a_take_the_listener_called_bad_is_passed_over_and_left_where_it_is_sounding(results):
+    """(2026-12-04: "the music sounds really terrible, i think we need to do an overhaul on how we do taste and judgement": a verdict on a whole
+    song, one press on a page. A take called bad is told to the player by its track, which a bucket built again keeps.)"""
+    bad = of(results, "pieceBadTake")
+    assert "b" in bad["without"] and len(bad["without"]) >= 5, "the test's own ground: the bucket plays that take where nothing is said of it"
+    assert set(bad["passed"]) == {"a", "c"} and len(bad["passed"]) >= 5, "a take called bad was chosen: %s" % bad["passed"]
+    # The song made ready to follow, called bad before it began: another follows, on the same beat, with no hole.
+    assert bad["ready"] in ("test/b/1", "test/c/1")
+    assert bad["readyHeard"] < 0.003, "the take called bad was played, having been made ready before"
+    assert bad["otherHeard"] == pytest.approx(0.1, rel=0.1), "nothing whole followed in its place"
+    assert bad["acrossHandover"] >= 0.5 * bad["steady"] and bad["droppedLate"] == 0
+    # The song that is sounding: left as a banned piece is, and for good while the verdict stands.
+    assert bad["movedAt"] is not None and bad["movedAt"] <= 9.2 + 2.2, "the take called bad went on playing"
+    assert bad["later"] == ["test/y/1" if bad["sounding"] == "test/x/1" else "test/x/1"]
+    assert bad["quietest"] >= 0.5 * bad["typical"], "the music stopped when the take was called bad"
+    assert bad["late"] == 0
+    # Nothing was taken out of the bucket: with the verdict taken back the take is in play again.
+    assert (bad["whileBad"], bad["afterwards"]) == (2, 4)
+
+
 async def test_pieces_can_be_switched_off_in_the_middle_of_one(results):
     off = of(results, "pieceOff")
     assert off["looseAt"] is not None and off["looseAt"] <= 9.2 + 2.2, "the piece went on after pieces were switched off"

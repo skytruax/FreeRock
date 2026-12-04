@@ -206,6 +206,7 @@
       // A song asked for by name, played once (see _cued): {track, at}.
       this.cue = options.cue && options.cue.track ? { track: String(options.cue.track), at: options.cue.at } : null;
       this.cueSpent = options.cueSpent || null;       // told once the cue is spent, so that the page can forget it
+      this.bad = new Set();      // the takes the listener has called bad, by track: not played (see setBad)
       this.begun = new Map();
       if (this.memory) {
         const offset = ctx.currentTime - Date.now() / 1000;
@@ -501,6 +502,27 @@
       return plan;
     }
 
+    // The takes the listener has called bad, by track ("<style>/<family>/<take>"): all of them, each time the server says
+    // (2026-12-04: "the music sounds really terrible, i think we need to do an overhaul on how we do taste and
+    // judgement"; until then no page took a verdict, and a ban from the game marked one section of a song). Such a take
+    // is left out where the bucket's pieces are laid out (_index), so it is passed over wherever a song is chosen, gone
+    // on with or gone back to, and one that is sounding is left on the next look as a banned piece is (_regroup: it is
+    // gone). It goes by the track and not by the pieces' ids, which a bucket built again changes; and nothing is taken
+    // out of the bucket, so a verdict taken back puts the take in play again.
+    setBad(tracks) {
+      return this._serial(async () => {
+        const bad = new Set(tracks || []);
+        if (bad.size === this.bad.size && [...bad].every((track) => this.bad.has(track))) return;
+        this.bad = bad;
+        for (const bucket of [this.bucket, this.pending]) if (bucket) bucket.index = null;
+        this.standby = null;                   // (what was chosen ahead for a fight may be of such a take)
+        // What was made ready to follow is not wanted if it is one: the next look chooses again.
+        if (this.next && this.next.piece && this._isBad(this.next.piece.meta)) this._dropNext();
+      });
+    }
+
+    _isBad(meta) { return Boolean(meta && meta.track) && this.bad.has(meta.track); }
+
     // Phrases that have been banned: they finish the pass they are in and are not chosen again.
     dropClips(key, ids) {
       if (this.pending && this.pending.key === key) {
@@ -683,6 +705,7 @@
       };
       for (const clip of bucket.clips.values()) {
         if (!clip.piece || !described[clip.piece]) continue;
+        if (this._isBad(described[clip.piece])) continue;              // a take the listener called bad is not in play (see setBad)
         let piece = index.get(clip.piece);
         if (!piece) {
           const meta = described[clip.piece];
@@ -1117,7 +1140,8 @@
         order.push(piece);
       }
       if (!order.length) {
-        this.report("The song asked for, " + cue.track + ", is not in this bucket whole: the music is chosen as always.");
+        this.report("The song asked for, " + cue.track + (this.bad.has(cue.track) ? ", has been called bad and is not played"
+          : ", is not in this bucket whole") + ": the music is chosen as always.");
         return null;
       }
       let summit = 0;
@@ -2331,7 +2355,10 @@
       if (this.group && this.group.piece) {
         const group = this.group, meta = group.piece.meta;
         piece = { id: group.piece.id, title: meta.title, story: meta.story, track: meta.track, role: meta.role,
-                  at: Math.max(this.ctx.currentTime - group.origin, 0), of: group.piece.seconds };
+                  at: Math.max(this.ctx.currentTime - group.origin, 0), of: group.piece.seconds,
+                  // For the server's record of what was heard: where in its song the piece stands, and the take each
+                  // channel comes from (channel -> track).
+                  place: Number.isInteger(meta.place) ? meta.place : null, cast: group.casting || null };
       }
       return {
         started: this.started, forever: true, bucket: this.bucket ? this.bucket.key : null,

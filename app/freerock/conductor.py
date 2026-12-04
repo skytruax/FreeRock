@@ -3,10 +3,12 @@
 The conductor listens to the game's state on the hub, asks the director what should be heard,
 and tells every connected player page: the bucket to play from (a style has one, its song, which
 goes wherever the player goes), how the five channels are mixed, and what kind of place the
-player is in. It also hands the player the parts of pieces it asks for.
+player is in. It also hands the player the parts of pieces it asks for, takes the listener's
+verdict on the song that is sounding, and keeps the record of what was heard (verdicts.py).
 
-Add it to the server with `attach(app)`. It adds the player page, the route the parts are fetched
-from and the player's WebSocket, and starts its own loop when the server starts.
+Add it to the server with `attach(app)`. It adds the player page, the phone's page for a verdict
+(/now), the route the parts are fetched from and the player's WebSocket, and starts its own loop
+when the server starts.
 """
 from __future__ import annotations
 
@@ -17,11 +19,11 @@ import json
 import logging
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from aiohttp import WSMsgType, web
 
-from . import atlas, composer, forever
+from . import atlas, composer, forever, verdicts
 from . import state as game
 from .director import Director, Target
 from .server import close_sockets
@@ -32,6 +34,13 @@ log = logging.getLogger("freerock.conductor")
 PLAYER_DIR = Path(__file__).resolve().parent / "web" / "player"
 PLAYER_FILES = {"player.html": "text/html", "player.js": "application/javascript",
                 "forever.js": "application/javascript", "player.css": "text/css"}
+# The page for a phone lying beside the controller (/now): what is sounding, Good and Bad, and the last verdicts. It is
+# one file and no part of the player page, so a change to it does not tell an open player page that it is out of date.
+PHONE_PAGE = PLAYER_DIR / "phone.html"
+# Where a verdict sent to /api/verdict may say it is from: the player page, the phone's, and a page of takes to hear (one
+# under /listen, on takes the player may not have); the game's are "game". As the music's notes say them:
+VERDICT_FROM = ("page", "phone", "listen")
+SAID_FROM = {"page": "player page", "phone": "phone", "listen": "page of takes to hear", "game": "game"}
 STEP_S = 0.25          # how often the director is asked again while nothing changes
 TICK_S = 1.0           # how often the players are nudged, so their queue never depends on a timer
 RESTART_GRACE_S = 30.0   # after a start, how long a page that was playing is left to play while the game's sensor finds its way back
@@ -40,6 +49,14 @@ RESTART_GRACE_S = 30.0   # after a start, how long a page that was playing is le
 def page_version() -> str:
     """Changes whenever a file of the player page changes."""
     return str(max(int((PLAYER_DIR / name).stat().st_mtime) for name in PLAYER_FILES))
+
+
+class NoSong(LookupError):
+    """There is no song for a verdict to be about. `named` says that one was asked for by its track and not found."""
+
+    def __init__(self, said: str, named: bool = False):
+        super().__init__(said)
+        self.named = named
 
 
 class Conductor:
@@ -65,6 +82,13 @@ class Conductor:
         # The moments of silence between songs: the player is told about how much music there is
         # between two and about how long one lasts.
         self._silences = {"every_s": self.settings.rest_every_minutes * 60.0, "for_s": self.settings.rest_seconds}
+        # The listener's verdict on each song and the record of what was heard, beside the server's other logs (2026-12-04,
+        # after "the music sounds really terrible, i think we need to do an overhaul on how we do taste and judgement":
+        # no verdict on any one song had ever been recorded; see verdicts.py).
+        self.verdicts = verdicts.Verdicts(self.settings.var_dir / "log" / "verdicts.jsonl")
+        self.notes.extend(self.verdicts.unread)
+        self.hearings = verdicts.Hearings(self.settings.var_dir / "log", clock=clock, note=self.notes.append)
+        self._held: tuple[tuple, tuple[int, int]] | None = None      # how many pieces and parts the bucket has in play (see _forever_status)
 
     # --- where the player is --------------------------------------------------------------------
 
@@ -251,11 +275,149 @@ class Conductor:
                 return bucket, [entry["id"] for entry in playing.values()]
         return None
 
+    # --- the listener's verdict, and what was heard ----------------------------------------------
+
+    def _bucket_of(self, status: dict[str, Any]) -> forever.Bucket | None:
+        """The bucket a page says it plays from; None where this server does not have it, which is said where its plays
+        are counted (_count_plays) and not again here with every report."""
+        key = status.get("bucket")
+        if not isinstance(key, str) or not key:
+            return None
+        try:
+            return self.buckets.by_key(key)
+        except KeyError:
+            return None
+
+    def _sounding(self) -> dict[str, Any] | None:
+        """The song a player page is sounding at this moment: what a verdict is about. With more than one page open it is
+        the first that sounds one, as love and ban go by the first that plays."""
+        for status in self.statuses.values():
+            bucket = self._bucket_of(status)
+            song = verdicts.sounding(status, bucket)
+            if song is not None:
+                if song["pieces"] is None:
+                    song["pieces"] = verdicts.pieces_in(bucket, song["track"])
+                return song
+        return None
+
+    async def _song_named(self, track: str, verdict: str) -> dict[str, Any]:
+        """A song asked for by its track, not sounding (a verdict taken back names the song it was on; a page of takes to
+        hear names each): a song of a bucket in play, or a take staged in the studio, the player's or one resting. A
+        verdict that stands can be taken back whatever is staged now."""
+        for bucket in [self.bucket] + [self._bucket_of(status) for status in self.statuses.values()]:
+            first = next((meta for meta in bucket.pieces.values() if meta.get("track") == track), None) if bucket else None
+            if first is not None:
+                return {"track": track, "title": verdicts.song_title(first), "story": None, "piece": None,
+                        "pieces": verdicts.pieces_in(bucket, track)}
+        # (Read to one side: the studio is on a drive that may have to wake, and the music's loop should not wait for it.)
+        meta = await asyncio.to_thread(verdicts.staged, self.settings.var_dir, track)
+        if meta is not None:
+            sections = meta.get("sections")
+            return {"track": track, "title": str(meta.get("title") or ""), "story": None, "piece": None,
+                    "pieces": len(sections) if isinstance(sections, list) else None}
+        stands = self.verdicts.standing.get(track)
+        if verdict == "clear" and stands is not None:
+            return {"track": track, "title": stands.get("title") or "", "story": None, "piece": None, "pieces": None}
+        raise NoSong("No take %s is staged, and the bucket that is playing (%s) does not have it."
+                     % (track, self.bucket.key if self.bucket else "there is none"), named=True)
+
+    def _game(self) -> dict[str, Any]:
+        """What the game is doing, as far as the conductor knows: the zone, the kinds of place, and the kind of moment the
+        director names (walking, a fight, a cave, the night)."""
+        state = self.hub.state
+        moment = self.target.place if self.target is not None and not self.target.silent else None
+        if state is None:
+            return {"zone": None, "kinds": [], "moment": moment}
+        return {"zone": self.zone_here(state), "kinds": self.kinds_here(state)[0], "moment": moment}
+
+    def _verdicts_message(self) -> dict[str, Any]:
+        """The verdicts that stand, for the player pages: every take called bad and every take called good, by track. All of
+        them each time, so that a page that was away has them whole. They go in a message of their own and not with the
+        bucket: a bucket is megabytes and is sent when the style changes, a verdict is given in the middle of a song."""
+        return {"type": "verdicts", "good": self.verdicts.tracks("good"), "bad": self.verdicts.tracks("bad")}
+
+    async def judge(self, verdict: str, source: str, track: str | None = None) -> dict[str, Any]:
+        """The listener's verdict on a whole song: "good", "bad", or "clear", which takes a verdict back. It is about the
+        song a player page is sounding, or the one named by `track`: that one, or any take staged, sounding or not;
+        `source` says where it was given ("page", "phone", "listen", "game"). It is written to the log (verdicts.py) and
+        the pages are told what stands: a take called bad is left at once and not chosen again while that stands; one
+        called good is recorded and shown, and the rotation is as it was. Returns the song and the verdict that now
+        stands for it. Raises NoSong where there is no song for it to be about, verdicts.Unreadable for a staged take
+        whose track.json cannot be read, and OSError where the verdict cannot be written (then nothing stands that the
+        log does not say)."""
+        sounding = self._sounding()
+        if track:
+            song = sounding if sounding is not None and sounding["track"] == track else await self._song_named(track, verdict)
+        else:
+            song = sounding
+            if song is None:
+                raise NoSong("No player page is playing, so there is no song to give a verdict on." if not self.heard()["playing"]
+                             else "No song is sounding at this moment: the music is silent or between two songs.")
+        name = song["track"]
+        # (What the game was doing goes with a song heard in the player, not with one heard on a page of takes.)
+        game = self._game() if song is sounding else {"zone": None, "kinds": [], "moment": None}
+        self.verdicts.record({"at": verdicts.now(), "verdict": verdict, "from": source, "track": name, **verdicts.named(name),
+                              "title": song["title"], "piece": song.get("piece"), "pieces": song.get("pieces"),
+                              "story": song.get("story"), **game})
+        if verdict == "bad":
+            self._recorded(lambda: self.hearings.flag("a verdict", track=name))
+        said = "has its verdict taken back" if verdict == "clear" else "is called %s" % verdict
+        self.notes.append("The song %s (%s) %s, from the %s." % (song["title"] or name, name, said, SAID_FROM.get(source, source)))
+        await self._broadcast(self._verdicts_message())
+        return {"track": name, "title": song["title"], "style": self._style_label(name), "verdict": self.verdicts.of(name)}
+
+    @staticmethod
+    def _style_label(track: str) -> str:
+        style = verdicts.named(track)["style"]
+        return composer.GENRES[style]["label"] if style in composer.GENRES else style
+
+    async def _judged_in_game(self, verdict: str) -> None:
+        """/rock love and /rock ban are also a verdict on the whole take that is sounding (2026-12-04: love was read by
+        nothing, and a ban marked one section of a song). What goes wrong is said and does not end the conductor's loop."""
+        try:
+            await self.judge(verdict, "game")
+        except NoSong as nothing:
+            self.notes.append("No verdict was recorded for the game's command: %s" % nothing)
+        except OSError as error:
+            note = "The verdict from the game (%s) could not be written to %s: %r" % (verdict, self.verdicts.path, error)
+            log.error(note)
+            self.notes.append(note)
+
+    def _recorded(self, work: Callable[[], None]) -> None:
+        """Does a step of the record of hearings. A fault in it must not take a page's connection with it, nor the
+        conductor's loop: the music would stop following the game for the sake of a log. The record ends there for this
+        run of the server, and says so once, with the error."""
+        if self.hearings.stopped is not None:
+            return
+        try:
+            work()
+        except Exception as error:      # (whatever it is: it is logged with its trace and said in the music's status)
+            self.hearings.stopped = repr(error)
+            note = ("The record of hearings stopped with an error: %r. The music goes on; restart the server to record "
+                    "hearings again." % (error,))
+            log.error(note, exc_info=error)
+            self.notes.append(note)
+
+    def _hear(self, page: int, report: dict[str, Any], remote: str | None) -> None:
+        """Follows the song a page says it is sounding, once a second with its status, for the record of hearings: a line
+        is written when the song has stopped."""
+        def follow() -> None:
+            bucket = self._bucket_of(report)
+            song = verdicts.sounding(report, bucket)
+            state = self.hub.state
+            moment = self.target.place if self.target is not None and not self.target.silent else None
+            self.hearings.follow(page, song, bucket=report.get("bucket"), resting=bool(report.get("resting")),
+                                 game=(self.zone_here(state), moment), remote=remote,
+                                 pieces=lambda: verdicts.pieces_in(bucket, song["track"]))
+        self._recorded(follow)
+
     async def _handle(self, event: object) -> None:
         if isinstance(event, game.CommandReceived):
             if event.name == "skip":
+                self._recorded(lambda: self.hearings.flag("skipped"))
                 await self._broadcast({"type": "skip"})
             elif event.name in ("love", "ban"):
+                await self._judged_in_game("good" if event.name == "love" else "bad")
                 # Love and ban are about the piece playing at this moment, whole, every part of it.
                 # A banned one is not played again, and the decks playing it move on.
                 found = self._playing_parts()
@@ -329,6 +491,8 @@ class Conductor:
             # what is happening there before it chooses the first music to play.
             if self.target is not None:
                 await self._send(socket, self._target_message())
+            # ...and the verdicts that stand, so that the first song it chooses is not one called bad.
+            await self._send(socket, self._verdicts_message())
             if self.bucket is not None:
                 await self._send(socket, self._bucket_message())
             async for message in socket:
@@ -342,6 +506,10 @@ class Conductor:
                 if report.get("type") == "status":
                     self.statuses[id(socket)] = report
                     self._count_plays(report)
+                    self._hear(id(socket), report, request.remote)
+                elif report.get("type") == "skipped":
+                    # The page's own "Play something else" was pressed: why the song it sounds is about to stop.
+                    self._recorded(lambda: self.hearings.flag("skipped", page=id(socket)))
                 elif report.get("type") == "problem":
                     note = "The player page reported a problem: %s" % report.get("message")
                     log.error(note)
@@ -351,6 +519,7 @@ class Conductor:
         finally:
             self.players.discard(socket)
             self.statuses.pop(id(socket), None)
+            self._recorded(lambda: self.hearings.gone(id(socket)))
             if link is not None:
                 link.note("The player page at %s was closed." % (request.remote or "an unknown address"), "player")
         return socket
@@ -374,6 +543,50 @@ class Conductor:
             raise web.HTTPNotFound()
         return web.FileResponse(PLAYER_DIR / name, headers={"Content-Type": PLAYER_FILES[name],
                                                             "Cache-Control": "no-cache"})
+
+    async def phone(self, request: web.Request) -> web.FileResponse:
+        """The page for a phone (/now), served as the player's files are: never from a browser's cache."""
+        return web.FileResponse(PHONE_PAGE, headers={"Content-Type": "text/html", "Cache-Control": "no-cache"})
+
+    async def verdict(self, request: web.Request) -> web.Response:
+        """The listener's verdict, from a page: POST {"verdict": "good" | "bad" | "clear", "from": "page" | "phone" | "listen"}
+        is about the song that is sounding; with "track" ("<style>/<family>/<take>") it is about that song, sounding or
+        not: Undo names the song its verdict was on, and a page of takes to hear names a take the player may not have,
+        any that is staged. Answers with the song and the verdict that now stands for it; 409 with a sentence where no
+        song is sounding, 404 for a track that is neither staged nor in a bucket in play, 400 for a request that cannot be
+        read, 500 where the verdict could not be written or the staged take could not be read."""
+        try:
+            asked = await request.json()
+        except ValueError as error:
+            raise web.HTTPBadRequest(text="The verdict could not be read: %s" % error)
+        if not isinstance(asked, dict):
+            raise web.HTTPBadRequest(text="A verdict is sent as an object: {\"verdict\": \"good\", \"from\": \"page\"}")
+        word, source, track = asked.get("verdict"), asked.get("from"), asked.get("track")
+        if word not in verdicts.VERDICTS:
+            raise web.HTTPBadRequest(text="A verdict is one of %s, not %r" % (", ".join(verdicts.VERDICTS), word))
+        if source not in VERDICT_FROM:
+            raise web.HTTPBadRequest(text="A verdict says where it is from: one of %s, not %r" % (", ".join(VERDICT_FROM), source))
+        if track is not None and (not isinstance(track, str) or not track):
+            raise web.HTTPBadRequest(text="A song is named by its track, <style>/<family>/<take>, not %r" % (track,))
+        try:
+            return web.json_response(await self.judge(word, source, track))
+        except NoSong as nothing:
+            raise (web.HTTPNotFound if nothing.named else web.HTTPConflict)(text=str(nothing))
+        except verdicts.Unreadable as error:
+            note = "No verdict was recorded for %s: %s" % (track, error)
+            log.error(note)
+            self.notes.append(note)
+            raise web.HTTPInternalServerError(text=note)
+        except OSError as error:
+            note = "The verdict could not be written to %s: %r" % (self.verdicts.path, error)
+            log.error(note)
+            self.notes.append(note)
+            raise web.HTTPInternalServerError(text=note)
+
+    async def standing(self, request: web.Request) -> web.Response:
+        """The verdicts that stand, by track: GET /api/verdicts gives {"good": [...], "bad": [...]}, as the player pages
+        are told them. For a page of takes to hear, to show each take's verdict beside it."""
+        return web.json_response({name: value for name, value in self._verdicts_message().items() if name != "type"})
 
     async def pretend(self, request: web.Request) -> web.Response:
         """Says the game is in the state given, as if the strip had been read. For trying the
@@ -422,23 +635,34 @@ class Conductor:
         return web.json_response(atlas.names())
 
     async def status(self, request: web.Request) -> web.Response:
+        # The song that is sounding, with the verdict that stands for it (null for none): what the phone page shows.
+        song = self._sounding()
+        if song is not None:
+            song = {"track": song["track"], "title": song["title"], "style": self._style_label(song["track"]),
+                    "piece": song["piece"], "pieces": song["pieces"], "verdict": self.verdicts.of(song["track"])}
         return web.json_response({
             "target": self.target.as_dict() if self.target else None,
             "players": list(self.statuses.values()), "players_connected": len(self.players),
-            "genre": self.genre, "forever": self._forever_status(), "notes": self.notes[-20:]})
+            "genre": self.genre, "forever": self._forever_status(), "notes": self.notes[-20:],
+            "song": song, "verdicts": self.verdicts.last(5), "hearings": self.hearings.counts()})
 
     def _forever_status(self) -> dict[str, Any]:
         """The forever song for the status page: the bucket in play, what it holds, the piece a
         player is in the middle of, and where the player is."""
         bucket = self.bucket
-        live = bucket.live() if bucket else []
+        # (2026-12-04: the phone page asks for the music's status every few seconds. Counting what is in play looks at every
+        # part of the bucket, tens of thousands, and nothing of the game is read meanwhile: it is counted once for each state
+        # of the bucket, which its version tells.)
+        if bucket is not None and (self._held is None or self._held[0] != (bucket.key, bucket.version)):
+            self._held = ((bucket.key, bucket.version), (len(bucket.live_pieces()), len(bucket.live())))
+        pieces, parts = self._held[1] if bucket is not None else (0, 0)
         # The written piece a player is in the middle of, as that player's page last said.
         piece = next((status["piece"] for status in self.statuses.values() if status.get("piece")), None)
         found, light = self.kinds_here(self.hub.state)
         return {"bucket": bucket.key if bucket else None,
                 # The written pieces in play, and the stretches of their parts the player fetches.
-                "pieces": len(bucket.live_pieces()) if bucket else 0,
-                "parts": len(live),
+                "pieces": pieces,
+                "parts": parts,
                 "playing_piece": piece,
                 "kinds": found, "light": light, "shade": self.shade_here(self.hub.state), "setting": self.setting_here(self.hub.state),
                 "mix": self.mix}
@@ -488,6 +712,9 @@ def attach(app: web.Application, director: Director | None = None, clock=time.mo
     app.router.add_get("/ws/player", conductor.player_socket)
     app.router.add_get("/phrase/{genre}/{zone}/{clip}", conductor.phrase)
     app.router.add_get("/api/music", conductor.status)
+    app.router.add_get("/now", conductor.phone)
+    app.router.add_post("/api/verdict", conductor.verdict)
+    app.router.add_get("/api/verdicts", conductor.standing)
     app.router.add_get("/api/zones", conductor.zones)
     app.router.add_get("/api/style", conductor.style)
     app.router.add_post("/api/style", conductor.style)
@@ -500,6 +727,7 @@ def attach(app: web.Application, director: Director | None = None, clock=time.mo
     app.on_startup.append(_start)
 
     async def _stopping(app: web.Application) -> None:
+        conductor._recorded(lambda: conductor.hearings.flag("the server stopped"))      # (why the songs sounding now stop there)
         await close_sockets(conductor.players)       # the player pages are told at once, and find the next server
 
     app.on_shutdown.append(_stopping)
