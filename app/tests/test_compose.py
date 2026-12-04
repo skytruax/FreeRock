@@ -212,11 +212,11 @@ def test_every_planned_dark_family_writes_its_material(planned):
 from freerock.studio import muse, sounds  # noqa: E402
 from freerock.studio.compose import arrange  # noqa: E402
 from freerock.studio.compose.cast import reach  # noqa: E402
-from freerock.studio.orchestra import KITS, SETS, band_of  # noqa: E402
+from freerock.studio.orchestra import KITS, REEDS, SETS, band_of  # noqa: E402
 
 TUNE_ROLES = ("tune", "solo", "echo")
 FIVE = {"tune": "tune", "solo": "tune", "echo": "tune", "double": "tune", "counter": "counter", "pad": "harmony", "figure": "harmony",
-        "riff": "harmony", "alone": "harmony", "bass": "bass", "drums": "drums"}
+        "riff": "harmony", "alone": "harmony", "drone": "harmony", "bass": "bass", "drums": "drums"}
 
 
 @pytest.fixture(scope="module")
@@ -288,12 +288,13 @@ def test_the_line_under_the_tune_never_crosses_it_or_rubs_against_a_note_it_hold
 
 
 def test_the_tune_is_clear_of_the_harmony_by_a_third(songs):
-    """Wherever the tune sounds, no note of the harmony (the pad, the figure, the riff) sounds within a second of its highest
-    line (the singer, or the double an octave over it): the tune is the highest line, or clear of the harmony by a third."""
+    """Wherever the tune sounds, no note of the harmony (the pad, the figure, the riff, the drone) sounds within a second of
+    its highest line (the singer, or the double an octave over it): the tune is the highest line, or clear of the harmony
+    by a third."""
     near = total = 0
     for fam, song in songs:
         lines = [note for _, _, voice in voices_of(song, TUNE_ROLES + ("double",)) for note in voice.notes]
-        harmony = [note for _, _, voice in voices_of(song, ("pad", "figure", "riff", "alone")) for note in voice.notes]
+        harmony = [note for _, _, voice in voices_of(song, ("pad", "figure", "riff", "alone", "drone")) for note in voice.notes]
         for note in harmony:
             over = [other for other in lines if sounding_together(note, other)]
             if not over:
@@ -318,6 +319,40 @@ def test_at_the_summit_every_player_has_one_of_the_five_roles(songs):
             if FIVE[role] in lines:
                 lines[FIVE[role]].add(name)
         assert len(lines["counter"]) <= 1 and len(lines["bass"]) == 1, (fam.name, lines)
+
+
+def test_a_valleys_harmony_is_a_drone_held_low_and_never_by_a_reed(songs):
+    """(The old writer's own: test_studio's test_a_valleys_drone_is_held_low_and_not_by_a_reed, after King's Oath's valley
+    drone was held high on the english horn and whined over the soft tune, 2026-11-18.) In a valley the harmony is a drone:
+    the key note and its fifth (or the key note alone), held through each statement of the theme, between A1 and A3, a
+    third under every note sung over it, never on a reed; nothing else holds the chords there, and the bass leaves the
+    floor to it. Where nobody can hold it under the tune (a band whose only held voices are reeds, or the one holder
+    humming), the chord is held bar by bar, and never by a reed either: in 161 valleys of 173 there is the drone (every
+    sixth planned family, 2026-12-04), and here in four of five at least."""
+    valleys = droned = 0
+    for fam, song in songs:
+        for section, first, key, chords in song.spans:
+            if section.like != "valley":
+                continue
+            valleys += 1
+            last = first + section.bars * song.beats
+
+            def inside(roles, channel=None):
+                return [(voice.instrument, note) for each, _, voice in voices_of(song, roles) if channel in (None, each)
+                        for note in voice.notes if first - EPS <= note.start < last - EPS]
+            drone = inside(("drone",))
+            if not drone:
+                assert not any(instrument in REEDS for instrument, _ in inside(("pad",))), fam.name
+                continue
+            droned += 1
+            sung = [note for _, note in inside(("tune", "solo", "echo", "double", "counter"), "lead")]
+            assert not inside(("pad", "figure", "riff", "alone")) and not inside(("bass",)), fam.name
+            for instrument, note in drone:
+                assert instrument not in REEDS, (fam.name, instrument)
+                assert (note.pitch - key.tonic) % 12 in (0, key.scale[4]), (fam.name, note.pitch)
+                assert arrange.DRONE[0] <= note.pitch <= 57 and note.length >= 8.0, (fam.name, note.pitch, note.length)
+                assert all(other.pitch - note.pitch >= 3 for other in sung if sounding_together(note, other)), (fam.name, note.start)
+    assert valleys > 0 and droned >= 0.8 * valleys, (droned, valleys)
 
 
 def test_the_kick_and_the_bass_strike_together(songs):

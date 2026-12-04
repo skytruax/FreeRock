@@ -9,8 +9,8 @@ The material (`song.Material`) and the cast (`cast.Cast`) come first; this lays 
 - A THEME's section says its theme whole, as often as it fits (and its second half once more where there is room for
   it). The first time plainly: one singer, the figure (or the riff) played plain under it, the pad soft, the drums light.
   After that enriched: an octave double, the line under it, the figure and the groove fuller. An arrival is enriched from
-  its first bar; a valley is one player singing the theme as it is hummed over a held chord, and nothing else but the
-  bass's roots.
+  its first bar; a valley is one player singing the theme as it is hummed over a drone, and nothing else: the key note
+  and its fifth held low through each statement, a third under the tune, never on a reed (`Song.drone`).
 - A RISE says the motif in rising sequence over its chords (`material.rising`), the band or the figure in full, the
   drums going over from the theme's groove to the moment's and rolling into what comes; its last beat is a breath.
 - The SUMMIT is the tune in full by the full forces, each player in one of five roles: the tune (a singer and its
@@ -28,7 +28,7 @@ from __future__ import annotations
 import random
 import statistics
 
-from ..orchestra import CHANNELS, DESKS, FIGHTS, INSTRUMENTS, Family, Take
+from ..orchestra import CHANNELS, DESKS, FIGHTS, INSTRUMENTS, REEDS, Family, Take
 from ..score import Note, Voice
 from ..theory import Chord, Key
 from . import accompany, drums as kit
@@ -40,7 +40,13 @@ EDITION = 1
 THEMATIC = ("first", "second", "arrival", "valley", "summit")
 # How hard each role plays, over or under what the section's energy says.
 ROLE = {"tune": 0.06, "solo": 0.08, "double": -0.04, "counter": -0.1, "pad": -0.16, "figure": -0.08, "riff": 0.0, "bass": -0.02,
-        "alone": 0.0, "echo": -0.04}
+        "alone": 0.0, "echo": -0.04, "drone": -0.2}
+# Where the valley's drone lies: its key note no lower than A1, its fifth no higher than A3 (the old writer's valley drone,
+# held low: test_studio's test_a_valleys_drone_is_held_low_and_not_by_a_reed). And the valley's tune is hummed with its
+# lowest note at E3 or over where a player of it has such an octave, else at C3 or over, so that the drone has room under
+# it (a tuba had hummed a theme down to A-flat 1, with no room for anything under it).
+DRONE = (33, 57)
+HUM = (52, 48)
 
 
 def hard(energy: float) -> float:
@@ -128,18 +134,20 @@ class Song:
         low, high = section.level
         return low + (high - low) * min(max(bar / max(section.bars, 1), 0.0), 1.0)
 
-    def base_in(self, player: Player, key: Key, steps: list[int], base: int, own: bool = True, after: int | None = None) -> int | None:
+    def base_in(self, player: Player, key: Key, steps: list[int], base: int, own: bool = True, after: int | None = None,
+                floor: int | None = None) -> int | None:
         """The key note (in `key`) a player counts a line from: the one nearest `base` moved with the key, or an octave
-        either way, whichever holds the whole line in the player's range (a step in from either end where it can); of
-        those, where the line follows another on the same voice at once (`after`, the pitch it ended on), the one that
-        begins nearest it; else the player's own octave first (`own`), else the one whose middle is nearest where the
-        player's tunes sit. None where none holds it."""
+        either way, whichever holds the whole line in the player's range (a step in from either end where it can), and
+        over `floor` where one is given; of those, where the line follows another on the same voice at once (`after`, the
+        pitch it ended on), the one that begins nearest it; else the player's own octave first (`own`), else the one whose
+        middle is nearest where the player's tunes sit. None where none holds it."""
         home = key.home(base + (key.tonic - self.fam.key.tonic) % 12 if key.tonic != self.fam.key.tonic else base)
         for margin in (1, 0):
             fits = []
             for move in (0, -12, 12):
                 pitches = [key.pitch(step, home + move) for step in steps]
-                if pitches and player.inst.low + margin <= min(pitches) and max(pitches) <= player.inst.high - margin:
+                if pitches and player.inst.low + margin <= min(pitches) and max(pitches) <= player.inst.high - margin \
+                        and (floor is None or min(pitches) >= floor):
                     fits.append((move, statistics.median(pitches), pitches[0]))
             if fits:
                 if after is not None:
@@ -150,11 +158,11 @@ class Song:
         return None
 
     def sing(self, channel: str, player: Player, notes: list, at: float, key: Key, chords: list[Chord], energy, tag: str = "",
-             role: str = "", base: int | None = None, shape: bool = True, own: bool | None = None) -> list[int]:
+             role: str = "", base: int | None = None, shape: bool = True, own: bool | None = None, floor: int | None = None) -> list[int]:
         """A line of steps for a player from beat `at`, over `chords` (counted from `at`), in `key`: fitted whole to the
-        player (`base_in`), each note as hard as `energy` (a function of the beat) says, shaped by its phrase (louder to
-        its high point and falling), the tune's own weights for its accents. Returns its pitches (none where it fits no
-        octave of the player's: then it is not played)."""
+        player (`base_in`, over `floor` where one is given), each note as hard as `energy` (a function of the beat) says,
+        shaped by its phrase (louder to its high point and falling), the tune's own weights for its accents. Returns its
+        pitches (none where it fits no octave of the player's: then it is not played)."""
         if not notes:
             return []
         steps = [note[2] for note in notes]
@@ -162,7 +170,8 @@ class Song:
         have = self.voices[channel].get(player.played + tag)
         just = [note for note in have.notes if at + notes[0][0] - 1.0 < note.start + note.length <= at + notes[0][0] + 1e-6] if have else []
         after = max(just, key=lambda note: note.start).pitch if just else None
-        home = self.base_in(player, key, steps, base if base is not None else (player.base or key.home(player.inst.home)), own=own, after=after)
+        home = self.base_in(player, key, steps, base if base is not None else (player.base or key.home(player.inst.home)), own=own, after=after,
+                            floor=floor)
         if home is None:
             return []
         voice = self.voice(channel, player, tag, role)
@@ -220,6 +229,7 @@ class Song:
         like, sings = section.like, section.sings
         groove = self.grooves[whose]
         half = theme.length / 2.0
+        valley: list[tuple[int, float, float, list[Chord]]] = []
         for count, (bar0, whole) in enumerate(self.statements(section.bars)):
             at = first + bar0 * beats
             span = theme.length if whole else half
@@ -247,16 +257,15 @@ class Song:
                 self.hummed(theme, tune, at, key, chords_here, energy, whose)
             else:
                 self.tune(theme, tune, line, at, key, chords_here, energy, whose, stage)
+            if stage == "valley":
+                valley.append((bar0, at, span, chords_here))       # (its ground once every statement is sung: `valley_ground`)
+                continue
             # The ground under it.
             for bar in range(len(chords_here)):
                 bar_at = at + bar * beats
                 chord = chords_here[bar]
                 after = chords[bar0 + bar + 1] if bar0 + bar + 1 < len(chords) else self.next_chord(first, section)
                 level = self.level(section, bar0 + bar)
-                if stage == "valley":
-                    self.pad_bar(key, chord, bar_at, level * 0.8, held=True, around=span)
-                    self.bass_line(key, chord, after, bar_at, [0.0], level * 0.7, "root")
-                    continue
                 moment = stage == "summit" or like == "arrival"
                 # (In a riff song's verse the riff answers the singer's call in full, in the units the singer leaves it.)
                 answering = sings == "call" and int(bar / theme.unit) % 4 in (2, 3)
@@ -276,6 +285,22 @@ class Song:
                     self.strike(kit.Bar(strokes=kit.fill(groove, beats, fam.metre, level)), bar_at, key, chord)
             if like in ("arrival", "summit") and count == 0:
                 self.crash(at, key, chords_here[0], self.level(section, bar0), big=like == "summit")
+        if valley:
+            self.valley_ground(section, first, key, chords, valley)
+
+    def valley_ground(self, section, first: float, key: Key, chords: list[Chord], statements) -> None:
+        """Under the valley's humming: the drone, held through each statement, where someone can hold it under the tune
+        (`drone`); else the chord, never on a reed, and the bass's roots, bar by bar."""
+        beats = self.beats
+        if self.drone(key, [(at, span, self.level(section, bar0) * 0.8) for bar0, at, span, _ in statements]):
+            return
+        for bar0, at, span, chords_here in statements:
+            for bar, chord in enumerate(chords_here):
+                after = chords[bar0 + bar + 1] if bar0 + bar + 1 < len(chords) else self.next_chord(first, section)
+                level = self.level(section, bar0 + bar)
+                if self.cast.pad is not None and self.cast.pad.played not in REEDS:
+                    self.pad_bar(key, chord, at + bar * beats, level * 0.8, held=True, around=span)
+                self.bass_line(key, chord, after, at + bar * beats, [0.0], level * 0.7, "root")
 
     def next_chord(self, first: float, section) -> Chord | None:
         later = [(sec, at, key, chords) for sec, at, key, chords in self.spans if at >= first + section.bars * self.beats - 1e-6]
@@ -311,7 +336,9 @@ class Song:
                     self.sing("lead", extra, tune, at, key, chords, energy, tag=" double", role="double", base=base)
 
     def hummed(self, theme, tune, at, key, chords, energy, whose: str) -> None:
-        """The valley: one player, not the one who stated the theme, sings it as it is hummed (`material.plain`)."""
+        """The valley: one player, not the one who stated the theme, sings it as it is hummed (`material.plain`), where
+        the drone has room under it (`HUM`): the first of them that can, in an octave of its own, those who could hold the
+        drone after the others, and the one who stated it last; else the first of them, where it falls."""
         plain = material.plain(theme)
         if tune is not theme.notes:
             half = theme.length / 2.0
@@ -319,9 +346,21 @@ class Song:
         stated = self.cast.tune[whose]
         other = self.cast.tune["second" if whose == "first" else "first"]
         options = [player for player in (other, self.cast.double[whose], self.cast.counter[whose]) if player is not None and player.played != stated.played]
-        # (Where the theme has not been heard yet, as in the slow burn's first part, its own singer sings it.)
-        singer = options[0] if options and whose in self.heard else stated
-        self.sing("lead", singer, plain, at, key, chords, lambda beat: energy(beat) * 0.85, role="tune", base=stated.base, own=singer is stated)
+        holding = {player.played for player in self.cast.drones}
+        if whose in self.heard:
+            order = [player for player in options if player.played not in holding] + [player for player in options if player.played in holding] + [stated]
+            singer = options[0] if options else stated
+        else:
+            order, singer = [stated], stated        # (where the theme has not been heard yet, as in the slow burn's first part)
+        steps = [note[2] for note in plain]
+        floor = None
+        for least in HUM:
+            found = next((player for player in order if self.base_in(player, key, steps, stated.base, own=player is stated, floor=least) is not None), None)
+            if found is not None:
+                singer, floor = found, least
+                break
+        self.sing("lead", singer, plain, at, key, chords, lambda beat: energy(beat) * 0.85, role="tune", base=stated.base, own=singer is stated,
+                  floor=floor)
         self.heard.add(whose)
 
     def solo(self, theme, tune, at, key, chords, energy, whole: bool) -> None:
@@ -552,6 +591,37 @@ class Song:
                 self.put(voice, desk_player.inst, at + rank * step, self.beats - rank * step, pitch, loud)
             else:
                 self.put(voice, desk_player.inst, at, self.beats, pitch, loud, tied=True)
+
+    def drone(self, key: Key, statements: list[tuple[float, float, float]]) -> bool:
+        """The valley's harmony: the key note and its fifth held through each statement of the theme (its beginning, its
+        length in beats and its level), low (`DRONE`) and a third under the lowest note sung over it, by the first of the
+        cast's holders (`Cast.drones`) that is not singing there and reaches it; the key note alone where its fifth has
+        no room. On the strings each note goes to the section whose register it lies in (`desk`). False where nobody can
+        hold it."""
+        sung = [(self.voices[channel][name].instrument, note.pitch) for (channel, name), role in self.roles.items()
+                if channel == "lead" and role in ("tune", "solo", "echo", "double", "counter")
+                for note in self.voices[channel][name].notes
+                if any(note.start < at + length - 1e-6 and note.start + note.length > at + 1e-6 for at, length, _ in statements)]
+        ceiling = min([DRONE[1]] + [pitch - 3 for _, pitch in sung])
+        singing = {instrument for instrument, _ in sung}
+        roots = [pitch for pitch in range(ceiling, DRONE[0] - 1, -1) if pitch % 12 == key.tonic % 12]
+        ways = [[root, root + key.scale[4]] for root in roots if root + key.scale[4] <= ceiling] + [[root] for root in roots]
+        for player in self.cast.drones:
+            for pitches in ways:
+                held = []
+                for pitch in pitches:
+                    name, desk = self.desk(player.played, pitch, 0, 1)
+                    holder = Player("drone", player.written, name, reach(name, player.written)) if name != player.played else player
+                    if name in singing or player.played in singing or not holder.inst.low <= pitch <= holder.inst.high:
+                        break
+                    held.append((holder, desk, pitch))
+                else:
+                    for at, length, level in statements:
+                        loud = min(max(hard(level) + ROLE["drone"], 0.05), 1.0)
+                        for holder, desk, pitch in held:
+                            self.put(self.voice("texture", holder, desk + " drone", "drone"), holder.inst, at, length, pitch, loud, tied=True)
+                    return True
+        return False
 
     @staticmethod
     def desk(played: str, pitch: int, rank: int, count: int) -> tuple[str, str]:
@@ -798,12 +868,13 @@ class Song:
                 voice.notes = kept
 
     def swell(self) -> None:
-        """The harmony breathes with the tune: every pad's expression rises through each phrase (four units of its section)
-        to about two thirds of the way and eases off at its end (Voice.swells, which MuseScore and the samplers follow)."""
+        """The harmony breathes with the tune: every pad's expression (and the valley's drone's) rises through each phrase
+        (four units of its section) to about two thirds of the way and eases off at its end (Voice.swells, which MuseScore
+        and the samplers follow)."""
         length = 4 * self.made.first.unit * self.beats
         for (channel, name), role in self.roles.items():
             voice = self.voices[channel][name]
-            if role != "pad" or not voice.notes:
+            if role not in ("pad", "drone") or not voice.notes:
                 continue
             points: list[tuple[float, float]] = []
             for section, first, _, _ in self.spans:

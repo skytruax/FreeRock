@@ -13,6 +13,9 @@ instrument's range by itself.
 - A double plays the same tune at the unison or an octave away, whole, in its own range.
 - The counter-line's player is in the tenor, under the singer; the harmony is the character's pad; the figure is played by
   one of its plucked or struck voices; the bass by one of its basses; the drums are its kit and its own pitched drums.
+- The valley's drone is held by the pad's player, or else by another of the palette's pads or basses, or by the player
+  of a line under a tune: one that holds a note as long as it is written, the bowed strings, organs and voices first,
+  and never a reed (`orchestra.REEDS`).
 - Every choice between players that fit is a draw of the take's own (`stream(fam, take, "cast")`): two takes of a family
   differ because their tunes differ and their draws differ, not by turns of the take's number.
 """
@@ -23,8 +26,8 @@ import statistics
 from dataclasses import dataclass
 
 from .. import muse, sounds
-from ..orchestra import (INSTRUMENTS, NEARER, SETS, SINGERS, SINGS, STRUMMED, STRUMS, SUNG, Family, Instrument, band_of,
-                         borrowed, sounded)
+from ..orchestra import (INSTRUMENTS, NEARER, REEDS, SETS, SINGERS, SINGS, STRUMMED, STRUMS, SUNG, Family, Instrument,
+                         band_of, borrowed, sounded)
 from ..theory import Key
 
 # The players a line of the tenor is given to, by preference, where the character's palette has them.
@@ -33,6 +36,12 @@ TENOR = ("celli", "cello", "horns", "violas", "viola", "bassoon", "english horn"
          "line euphonium", "choir", "oohs", "full choir", "fuzz viola", "erhu")
 # Where a name no range is set down for stands (a band's own sound for an instrument of the house's).
 STANDS_FOR = {"clean guitar": "guitar"}
+# Plucked, though set down as held (orchestra.INSTRUMENTS): not for the valley's drone.
+PLUCKED = ("fretless",)
+# Who holds a drone best: the bowed strings, the organs and the voices (a bow or a bellows holds a note as long as it is
+# written; a breath does not); the brass and the winds after them.
+DRONING = ("celli", "cello", "basses", "violas", "viola", "violins", "violin", "strings", "tremolo", "organ", "choir", "oohs",
+           "voice", "pad")
 
 
 def playable(name: str) -> bool:
@@ -182,6 +191,20 @@ class Cast:
         self.bass = rng.choice(basses)
         self.kit = sounded(self.band, "kit " + ch.kit)
         self.drums = [each for each in ch.drums if playable(each)]
+        # --- the valley's drone (arrange.Song.drone) -----------------------------------------------------------------------
+        # Who may hold it: the pad's player, the palette's other pads, its basses, the players of the lines under the tunes;
+        # the bowed strings, the organs and the voices first (DRONING). Each one holds a note as long as it is written and
+        # is not a reed (2026-11-18, King's Oath's valley: a drone held on the english horn whined over the soft tune,
+        # orchestra.REEDS), nor a plucked bass (the fretless is set down as held, but it is the picked bass's own Muse part,
+        # and its note dies away). The one humming the valley does not hold it (`arrange.Song.drone`). (No draw: the rest
+        # of the cast is as it was.)
+        holders = ([self.pad] if self.pad is not None else []) + self.voices(ch.pads, "texture") + self.voices(ch.basses, "texture") \
+            + [each for each in (self.counter["first"], self.counter["second"]) if each is not None]
+        self.drones: list[Player] = []
+        for each in holders:
+            if each.inst.held and each.played not in REEDS + PLUCKED and each.played not in {other.played for other in self.drones}:
+                self.drones.append(Player("drone", each.written, each.played, each.inst))
+        self.drones.sort(key=lambda each: not any(word in each.played for word in DRONING))
 
     # --- names into players -------------------------------------------------------------------------------------------
     def played(self, written: str, channel: str) -> str:

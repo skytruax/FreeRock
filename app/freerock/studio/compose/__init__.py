@@ -21,9 +21,10 @@ other order, and keeps the families as they are: their keys, tempi, metres, chan
      the character's figure (a tread, a lilt, a slow pulse, broken chords), and a bass written with the kick.
 2. FORM (`arrange.Song`): each of the family's sections has its part in a story whose energy is the family's own levels:
    the opening sets the ground; a theme is said whole, plainly the first time and enriched when it returns; a rise
-   develops the motif in rising sequence and rolls into the arrival; the valley is one player and space; the summit is
-   the tune by everyone in five roles (tune, the line under it, harmony, bass, drums), a band's beginning with its lead
-   guitar's solo on the tune; the close brings a phrase home to the key note under the band's last stroke, then silence.
+   develops the motif in rising sequence and rolls into the arrival; the valley is one player over a drone (the key note
+   and its fifth held low, never on a reed) and space; the summit is the tune by everyone in five roles (tune, the line
+   under it, harmony, bass, drums), a band's beginning with its lead guitar's solo on the tune; the close brings a phrase
+   home to the key note under the band's last stroke, then silence.
 3. ORCHESTRATION (`cast`), after the material exists: each singer is one whose range holds its theme whole; doubles are in
    unison or octaves, whole; the line under is played in the tenor; the harmony is voiced under the tune; a band's or a
    company's own instruments are chosen among, with their own ranges, and nothing is moved after it is written.
