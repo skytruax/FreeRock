@@ -30,6 +30,7 @@ import subprocess
 import threading
 import uuid
 import zipfile
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
@@ -54,6 +55,33 @@ MARKS_PP = ((0.30, "pp"), (0.42, "p"), (0.54, "mp"), (0.66, "mf"), (0.80, "f"), 
 # (2026-11-20: a valley's held pad, written pp at the floor of those marks, stood over a soft plucked tune; Muse Sounds play
 # ppp. orchestra.VALLEY_SOFT writes a valley's pad that soft.) The softest strength is ppp.
 MARKS = ((0.15, "ppp"),) + MARKS_PP
+# (2026-12-04, the audit: "the music sounds really terrible".) A note is quick under this many seconds as written. Until
+# then every quick note of a bowed, blown, sung or lead-guitar part had a staccato dot and none was slurred: above 107
+# beats a minute that is every eighth, in six takes 43 to 50% of a quick tune's notes and 85% of a solo's (a guitar
+# solo: 93 of 110, and not one slur). A note is not played short for being quick. It has a dot where the writer left a
+# silence as long as itself after it, or where the same note follows it at once and the two have to be parted; quick
+# notes that run on into each other by a step or a small leap (SLUR_LEAP semitones at the most, a fourth) are slurred,
+# and a slur of them goes one way: up a run in one bow and down it in the next, two to a bow where the line goes to and
+# fro. (The metre is not known here, every score being written in four-four, so a bow cannot be changed on the beat:
+# where the line turns is what a bow or a breath can be told by.) After, in the same takes: a dot on 0 to 4% of those
+# tunes' notes (19% of a jig's, which says its notes twice) and on 3 to 9% of a solo's; 79 to 93% of a quick tune's
+# notes under a slur and 55 to 79% of a solo's, a new bow or breath on 38 to 49 notes in 100 where it was 63 to 81; a
+# battle's string figure, written short with rests between, keeps its dots (86 in 100).
+QUICK_S = 0.28
+SLUR_LEAP = 5
+# A sheet staged before 2026-12-04 holds strengths the humanising has already moved (score.humanise: about 6% of each,
+# a note at a time), and nothing in it says what was written; so does a voice written for one of the studio's own
+# players and given to MuseScore afterwards. Read as they stood, one in five of the first-voice notes of six takes came
+# under another dynamic mark than as written (a mark is about 6 dB on the violins and 10 on the horns), the lines
+# written at one level changed mark 626 times where 36 changes were written, and 109 accents were written where the
+# writer had 74, none of them on the same note. Such a line is known by this: a writer says the same strength again and
+# again (in every written line of the six takes at least 32 notes in 100 have theirs in common with another), and after
+# the humanising hardly two notes have the same (5 in 100 at the most, where it was stopped at full strength). It is
+# read by what its notes have in common (`_in_common`), and no accent is written on it.
+HUMANISED_FEW = 8              # notes: a shorter line cannot be told, and is read as it stands
+HUMANISED_SHARE = 7            # ...a longer one is humanised where fewer than one note in this many has its strength in common with another
+HUMANISED_ABOUT = 16           # notes either side that a note of such a line is read with
+HUMANISED_REACH = 0.15         # ...those of them within this share of its strength: two and a half times the humanising's 6%
 
 # Written instrument -> the parts that play it: (MuseScore's name for the part, the lowest and highest note it takes,
 # how it is played: "" as written, "trem" with tremolo strokes, "pizz" plucked). An instrument that is a whole
@@ -236,6 +264,29 @@ def _mark(loud: float) -> int:
     return next(index for index, (under, _) in enumerate(MARKS) if loud < under)
 
 
+def _humanised(strengths: list[float]) -> bool:
+    """Whether a line's strengths have been through the humanising: hardly one of them is said twice."""
+    said = Counter(strengths)
+    return len(strengths) >= HUMANISED_FEW and sum(1 for strength in strengths if said[strength] > 1) * HUMANISED_SHARE < len(strengths)
+
+
+def _in_common(strengths: list[float]) -> list[float]:
+    """A humanised line's strengths as near to the written ones as they can be told. What the humanising
+    did to one note it did not do to the next, so what the notes of a line have in common is what was
+    written: each note's strength is the mean of those of the notes about it that are as strong as it,
+    within the humanising's reach. Taken twice, the second time about what the first gave: a note thrown
+    far is then read with its line, and not with the others thrown the same way. A note the writer set
+    apart from its line by more than that reach keeps its own strength."""
+    read = list(strengths)
+    for _ in range(2):
+        again = []
+        for at, about in enumerate(read):
+            like = [each for each in strengths[max(at - HUMANISED_ABOUT, 0):at + HUMANISED_ABOUT + 1] if abs(each - about) <= HUMANISED_REACH * about]
+            again.append(sum(like) / len(like) if like else strengths[at])
+        read = again
+    return read
+
+
 # A held note is never still. MuseScore's players follow a hairpin under a held note, smoothly (measured
 # 2026-11-16: a crescendo from p to f under one note of the violins rises 18 dB over its length, a horn's 30 dB),
 # and written without one they hold every long note at one level, which is what made the orchestra sound flat.
@@ -276,9 +327,10 @@ def _events(notes: list[Note]) -> list[list[list]]:
 
 def score(part: str, notes: list[Note], *, bpm: float, way: str = "", swells: list[tuple[float, float]] | None = None) -> str:
     """One instrument's notes as a score in MusicXML, written the way a player is given it:
-    dynamics where the strength changes, a dot on a short note, a slur over notes that follow
-    at once on each other in a single line, an accent on a note struck harder than those
-    about it; tremolo strokes or "pizz." where `way` says so.
+    dynamics where the strength changes, a dot on a quick note that has a silence after it or
+    is said again at once, a slur over the single notes of one voice that run on into each
+    other (quick ones by a step or a small leap, one way: QUICK_S), an accent on a note struck
+    harder than those about it; tremolo strokes or "pizz." where `way` says so.
 
     A long note of a bowed, blown or sung part has a hairpin under it: it begins a mark under
     its strength, is fullest past its middle and eases off, further at the end of a phrase.
@@ -291,6 +343,12 @@ def score(part: str, notes: list[Note], *, bpm: float, way: str = "", swells: li
     struck = part in STRUCK and not (part in PERCUSSION and way == "trem")      # a roll is shaped like a held note
     drum = part in PERCUSSION
     beat_s = 60.0 / bpm
+    # A line that has been through the humanising is read by what its notes have in common (HUMANISED_FEW), before
+    # the writer's swell is laid on it; one whose strengths are as written is read exactly as it stands.
+    humanised = _humanised([event[3] for event in voices[0]])
+    if humanised:
+        for event, strength in zip(voices[0], _in_common([event[3] for event in voices[0]])):
+            event[3] = strength
     if swells:
         drawn = sorted(swells)
         beats, amounts = [beat for beat, _ in drawn], [max(amount, 0.0) ** 0.8 for _, amount in drawn]
@@ -300,7 +358,10 @@ def score(part: str, notes: list[Note], *, bpm: float, way: str = "", swells: li
         for voice in voices:
             for event in voice:
                 event[3] = min(event[3] * swell(event[0]), 1.0)
-    single = len(voices) == 1 and all(len(event[2]) == 1 for event in voices[0])
+
+    def quick(event: list) -> bool:
+        return event[4] * beat_s < QUICK_S
+
     # How each event is played, voice by voice: its dynamic mark if it changes there, dot, accent, slur.
     told: dict[tuple[int, int], dict] = {}
     now, level = None, None
@@ -314,11 +375,24 @@ def score(part: str, notes: list[Note], *, bpm: float, way: str = "", swells: li
             edge = MARKS[mark - 1][0] if mark else 0.0
             if now is None or (mark != now and abs(event[3] - (level or 0.0)) >= 0.05 and not (mark == now + 1 and event[3] - edge < 0.03)):
                 how["mark"], now, level = MARKS[mark][1], mark, event[3]
-            elif event[3] - (level or 0.0) >= 0.13 and not struck:
+            elif event[3] - (level or 0.0) >= 0.13 and not struck and not humanised:
                 how["accent"] = True
             how["level"] = now
-        if not struck and way == "" and event[4] * beat_s < 0.28:
-            how["dot"] = True
+        if not struck and way == "" and quick(event):
+            # A quick note is played short where the writer left a silence as long as itself after it (or nothing),
+            # where the same note follows it at once, and where it is the last of one quick note said again and again:
+            # the figure is played alike to its end. A quick note that runs on into another is not, nor is the note a
+            # phrase ends on, which is played as the notes that led into it were (QUICK_S).
+            voice = voices[index]
+            before, after = voice[at - 1] if at else None, voice[at + 1] if at + 1 < len(voice) else None
+            came = event[0] - before[0] - before[1] if before is not None else 0       # the rest before it, in divisions
+            led_into = before is not None and (came == 0 or (quick(before) and came < before[1]))
+            if (after is None or after[0] - event[0] - event[1] >= event[1]) and not led_into:
+                how["dot"] = True
+            elif after is not None and after[0] == event[0] + event[1] and sorted(after[2]) == sorted(event[2]):
+                how["dot"] = True
+            elif before is not None and came == 0 and quick(before) and sorted(before[2]) == sorted(event[2]):
+                how["dot"] = True
     # The hairpins under the long notes of the first voice (a staff has one set of dynamics): what is written in
     # the middle of a note or at its end, by where in the piece it stands, in divisions.
     timed: list[tuple[int, str]] = []
@@ -362,17 +436,26 @@ def score(part: str, notes: list[Note], *, bpm: float, way: str = "", swells: li
                 ends_phrase = after is None or (after[0] - end) / DIVISIONS * beat_s >= 0.4
                 timed.append((end, _WEDGE % "stop" + ("" if joined else _DYNAMIC % MARKS[max(low - 1, 0) if ends_phrase else low][1])))
                 restate = True
-    if single and not struck and way == "":
+    if len(voices) == 1 and not struck and way == "":
+        # Slurs are for one voice, and between its single notes: a double stop in a solo is played by itself, and the
+        # runs to it and from it are still slurred (2026-12-04: one chord anywhere in a part took every slur out of it).
         voice = voices[0]
-        run = False
+        run, rose = False, False                               # a slur is open, and its last step went up
         for at, event in enumerate(voice[:-1]):
             after = voice[at + 1]
-            joined = (after[0] - event[0] - event[1] <= 1 and after[2] != event[2] and not told[(0, at)].get("dot")
+            gap = after[0] - event[0] - event[1]
+            joined = (len(event[2]) == 1 and len(after[2]) == 1 and gap <= 1 and after[2] != event[2] and not told[(0, at)].get("dot")
                       and not told[(0, at + 1)].get("dot") and (after[0] - event[0]) / DIVISIONS * beat_s - event[4] * beat_s <= 0.09)
+            rises = joined and after[2][0] > event[2][0]
+            if joined and (quick(event) or quick(after)):
+                # Where one of the two is quick: with no rest at all between them, no further apart than a small leap,
+                # and going the way the slur was going (long notes are slurred as they always were: QUICK_S).
+                joined = gap == 0 and abs(after[2][0] - event[2][0]) <= SLUR_LEAP and not (run and rises != rose)
             if joined and not run:
                 told[(0, at)]["slur"], run = "start", True
             elif not joined and run:
                 told[(0, at)]["slur"], run = "stop", False
+            rose = rises
         if run:
             told[(0, len(voice) - 1)]["slur"] = "stop"
     end = max(event[0] + event[1] for voice in voices for event in voice)

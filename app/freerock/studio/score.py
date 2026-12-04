@@ -91,12 +91,24 @@ class Voice:
 
 def humanise(voice: Voice, rng: random.Random, timing: float = 0.012, loud: float = 0.06, bpm: float = 100.0) -> None:
     """Nobody plays like a clock: each note a few milliseconds early or late and a little
-    louder or softer. `timing` is in seconds."""
+    louder or softer. `timing` is in seconds.
+
+    A voice that MuseScore is given as a score (studio.muse) keeps the strengths it was written
+    with. (2026-12-04: MuseScore is told a note's strength as one of seven dynamic marks, a mark
+    about 6 dB on the violins and 10 on the horns, and nothing between two marks; so a strength
+    moved 6% reached it only where it crossed a mark's edge, as another dynamic. In six takes
+    that was one in five of its first-voice notes; lines written at one level changed mark 626
+    times where 36 changes were written, and of 74 written accents none was left on its note.)
+    The draw is made all the same, so that every other number of a sheet is what it was."""
+    from . import muse                                         # (looked up here: muse reads this module's Note as it is loaded)
+    scored = not voice.drums and voice.instrument in muse.PARTS and muse.available()
     beats = timing * bpm / 60.0
     for note in voice.notes:
         move = rng.gauss(0.0, beats)
         note.start = max(note.start + move, 0.0)
-        note.loud = min(max(note.loud * (1.0 + rng.gauss(0.0, loud)), 0.02), 1.0)
+        harder = rng.gauss(0.0, loud)
+        if not scored:
+            note.loud = min(max(note.loud * (1.0 + harder), 0.02), 1.0)
 
 
 # ---------------------------------------------------------------------------------------------
