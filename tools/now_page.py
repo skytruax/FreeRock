@@ -6,8 +6,8 @@ process for the server"). Newest first:
     the build before it had (kept in var/listen/now-state.json); the songs made again since that build are folded away
     under them. A style met for the first time has no build before it: its songs staged in the day before the build are
     shown.
-  - Staged, and not in the player: the songs staged after their style's bucket was built, new (they rest until the judges have passed them:
-    tools/gate.py, and the page of what passed, gate.html) and made again.
+  - Staged, and not in the player: the songs staged after their style's bucket was built, new (they rest until the listener has heard
+    them and said Good: hear.html, tools/rest.py heard) and made again.
   - Demos and changes: what was tried and how it was heard and judged, written by hand, newest first, in
     var/listen/now-demos.html, put in as it is.
 
@@ -193,10 +193,11 @@ def page(var: Path, state: dict, now: datetime.datetime) -> str:
         if build["again"]:
             parts.append("<details><summary>the %d made again</summary>%s</details>" % (len(build["again"]), table(var, style, build["again"])))
     # (2026-11-26, after "most of the music we heard last night sucked ... it got worse not better": until that day this part was headed "For the next build" and
-    # said its songs were "in the player once it is built again". A new song rests now until the judges have read it and it has passed.)
-    parts.append("<h2>Staged, and not in the player</h2><p class='sub'>Staged since their style's bucket was built. A new song rests until the judges have "
-                 "read it and held it to the songs you liked; it comes in when it passes, a band's, a company's or an act's on your word as well: "
-                 "<a href='gate.html'>what the judges passed</a>. A song that was in the player and was made again comes in at the next build.</p>")
+    # said its songs were "in the player once it is built again". A new song rests now until it is let in. 2026-12-04: on the listener's Good alone, given
+    # on the page of songs to hear; until then the judges' pass let it in.)
+    parts.append("<h2>Staged, and not in the player</h2><p class='sub'>Staged since their style's bucket was built. A new song rests until you have "
+                 "heard it and said Good: <a href='hear.html'>songs to hear</a>; it comes in at the next build. A song that was in the player and was "
+                 "made again comes in at the next build.</p>")
     for style, label in STYLES:
         build = state.get(style)
         since = build["built"] if build else 0.0

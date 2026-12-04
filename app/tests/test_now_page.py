@@ -77,9 +77,9 @@ def test_a_first_build_shows_the_songs_of_the_day_before_it_and_what_waits(tmp_p
     assert "Fresh Gate" in player and "Old Road" not in player          # the day before the build, not older
     assert "src='knight/Fresh%20Gate%20-%20take%201%20%28fresh-gate-1%29.flac'" in player
     waiting = _section(page, "<h2>Staged, and not in the player</h2>", "<h2>Demos and changes</h2>")
-    # What came into the player first, then what is staged and rests (it comes in when the judges have passed it: the page says so, and where), then the demos.
+    # What came into the player first, then what is staged and rests (it comes in on the listener's Good: the page says so, and where), then the demos.
     assert page.index("<h2>In the player</h2>") < page.index("<h2>Staged, and not in the player</h2>") < page.index("<h2>Demos and changes</h2>")
-    assert "rests until the judges" in waiting and "href='gate.html'" in waiting and "in the player once it is built again" not in page
+    assert "said Good" in waiting and "href='hear.html'" in waiting and "judges" not in waiting and "in the player once it is built again" not in page
     assert "Later Hill" in waiting and "its file is being written" in waiting
     assert "1 new, 0 made again" in waiting
     assert "<h2>A demo written by hand</h2>" in page
