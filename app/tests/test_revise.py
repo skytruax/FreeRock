@@ -314,6 +314,27 @@ def test_a_take_kept_before_this_with_its_revisions_between_not_kept_is_put_back
     assert "nothing to put back" in capsys.readouterr().out
 
 
+def test_a_take_whose_sheet_differs_within_its_size_and_time_is_not_taken_for_the_one_kept(var, tmp_path, monkeypatch):
+    """A recording is told from its kept copy by its size and time, and read only where those differ: it is hundreds of megabytes. A sheet
+    is always read: a revision can leave its size as it was (a note a step up), and a drive that keeps time to the second its time."""
+    import os
+    folder, tool = _staged(var), _tool()
+    softer = tmp_path / "softer.py"
+    softer.write_text(RECIPE, encoding="utf-8")
+    monkeypatch.setattr(tool.sheets, "perform", lambda sheet: pytest.fail("performed at once"))
+    kept = var / "studio-demo" / "before-revise" / TRACK
+    assert tool.main([TRACK, "--recipe", str(softer), "--later"]) == 0 and tool.main([TRACK, "--back"]) == 0
+    assert tool.same(folder, kept)
+    was = (folder / "sheet.json").read_text(encoding="utf-8")
+    (folder / "sheet.json").write_text(was.replace("Test Song", "Test Sing"), encoding="utf-8")       # another sheet, of the same size
+    times = (kept / "sheet.json").stat()
+    os.utime(folder / "sheet.json", ns=(times.st_atime_ns, times.st_mtime_ns))                         # and the same time
+    assert (folder / "sheet.json").stat().st_size == times.st_size and not tool.same(folder, kept)
+    assert tool.main([TRACK, "--recipe", str(softer), "--later"]) == 0
+    assert json.loads((kept / "r1" / "sheet.json").read_text(encoding="utf-8"))["title"] == "Test Sing"
+    assert json.loads((kept / "sheet.json").read_text(encoding="utf-8"))["title"] == "Test Song"
+
+
 HYMN = "warcraft/test-hymn-1/1"
 
 

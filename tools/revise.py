@@ -1,6 +1,7 @@
 """Revises a staged song's music sheet and has it performed again (docs/songwriting.md 0.2, the standing cycle's old songs): a
 change to the music, made as a musician would, written into the sheet's history with why, and the take before it kept beside it
-so that the two can be heard and judged at one loudness; it stays only if the numbers and the judges agree it is better.
+so that the two can be heard at one loudness; it stays only on the listener's word. (Until 2026-12-04 it stayed where a judge's
+scores rose: docs/plan.md, the standing cycle.)
 
     cd app && uv run --no-sync --with numba python ../tools/revise.py knight/anywhere-barroom-blues-2/2 --recipe <file> [--dry]
         the recipe is a Python file with `revise(sheet) -> (what, why)`, which changes the sheet it is given; --dry changes
@@ -24,7 +25,6 @@ not a new first draft (`studio.sheet.revised_of`).
 from __future__ import annotations
 
 import argparse
-import filecmp
 import importlib.util
 import json
 import os
@@ -116,11 +116,28 @@ def kept_takes(track: str) -> list[tuple[int, int, Path]]:
     return sorted(found)
 
 
+def alike(one: Path, other: Path) -> bool:
+    """Whether two files hold the same bytes. A recording of the size and time of its copy is taken for it unread (a take's are hundreds
+    of megabytes, and a copy keeps the time); a sheet and the other small files are always read, since a revision can leave a sheet's
+    size as it was, and some drives keep time to the second."""
+    a, b = one.stat(), other.stat()
+    if a.st_size != b.st_size:
+        return False
+    if one.suffix == ".flac" and a.st_mtime_ns == b.st_mtime_ns:
+        return True
+    with one.open("rb") as first, other.open("rb") as second:
+        while True:
+            x, y = first.read(1 << 20), second.read(1 << 20)
+            if x != y:
+                return False
+            if not x:
+                return True
+
+
 def same(folder: Path, kept: Path) -> bool:
-    """Whether the take in `folder` is the one kept in `kept`: the same files, each with the same bytes. (Two files of one size and time
-    are taken for the same, as a copy leaves them; any others are read.)"""
+    """Whether the take in `folder` is the one kept in `kept`: the same files, each with the same bytes (`alike`)."""
     mine = of_take(folder)
-    return {path.name for path in mine} == {path.name for path in of_take(kept)} and all(filecmp.cmp(path, kept / path.name) for path in mine)
+    return {path.name for path in mine} == {path.name for path in of_take(kept)} and all(alike(path, kept / path.name) for path in mine)
 
 
 def keep(track: str) -> Path:
