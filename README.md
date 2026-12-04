@@ -483,10 +483,20 @@ in every style.
 ## Developing
 
 ```
-cd app && uv run --no-sync --with numba pytest -q      # the Python, and the player in headless Chrome (muted)
+tools/suite.sh [a folder for its logs]                 # the whole Python suite, and the player in headless Chrome (muted)
+cd app && uv run --no-sync --with numba pytest -q tests/test_gate.py    # one file of it
 cd app && uv run python ../tools/tests/run.py          # the addon's Lua, against a stand-in for the game client
 tools/sim/run.sh                                       # the addon beside Blizzard's real interface code (Docker)
 ```
+
+`tools/suite.sh` runs the suite the way it is run before a merge, in three parts, in the environment
+`uv sync` made: everything but the page and engine tests; the page and server tests, which keep real
+time; and the player's engine in headless Chrome. It takes about twenty-five minutes and its last line
+is `THE SUITE PASSES` or `THE SUITE DID NOT PASS (A x, B y, C z)`, with a status to match.
+`FREEROCK_SUITE_CPUS=12-13` holds it to those processors, `FREEROCK_SUITE_PARTS=B` runs one part, and
+on a machine that is rendering as well `FREEROCK_SUITE_FREEZE=1` freezes FreeRock's own readers while
+the real-time tests run. `--with numba` is needed however the tests are run: without it House's 89
+tests are skipped, and only a count says so.
 
 The player is tested by rendering it offline in headless Chrome: a piece's five channels stay
 aligned to the sample, a song plays whole and changes only where the rules say, a fight's rise
