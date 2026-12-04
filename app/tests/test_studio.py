@@ -1960,6 +1960,7 @@ def test_a_take_is_written_down_whole_as_its_sheet():
     assert sheet.parts["bass"]["sub at the moments"].notes                                # what the desk stacks is on it too
 
 
+@pytest.mark.usefixtures("old_writer")      # (the composer's: test_compose.py, test_a_valleys_harmony_is_a_drone_held_low_and_never_by_a_reed)
 def test_a_valleys_drone_is_held_low_and_not_by_a_reed():
     # (2026-11-18: King's Oath's valley held A4 and E4 on the english horn for 24 bars, pushed up from A2 and E3 by the old
     # bagpipe's floor, and whined over the soft guitar, 12.7 dB over it at pianissimo as at piano: "sometimes when one synth
@@ -2123,6 +2124,7 @@ def test_a_harmonica_solo_is_a_harp_players():
         assert harp.held > harp.short
 
 
+@pytest.mark.usefixtures("old_writer")      # (the composer's solos are the lead guitar's: no harmonica's yet)
 def test_a_harmonica_solo_is_bent_as_a_harp_player_bends_it(monkeypatch):
     # (2026-11-22, night: the same.) A blues harp is bent (HARP_BENDS): the solo's sung notes on the key note, the third or the
     # fifth let go up onto from under (a whole tone, a half, a half), written on the sheet as its "bend" marks, which the desk

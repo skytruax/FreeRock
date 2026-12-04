@@ -440,6 +440,7 @@ def test_an_amplifier_is_on_every_track_of_a_sound_that_has_one(monkeypatch, tmp
     assert not any("freerock/amp" in effect for line in plain for effect in line.effects)
 
 
+@pytest.mark.usefixtures("old_writer")      # (the composer writes a band's song for the band: test_compose.py, test_a_band_or_a_company_plays_its_own_instruments)
 def test_a_song_in_a_bands_own_sounds_is_the_same_music_played_by_them(monkeypatch):
     import dataclasses
     from freerock.studio import build, orchestra

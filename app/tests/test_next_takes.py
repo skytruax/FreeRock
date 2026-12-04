@@ -8,6 +8,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 from freerock.studio import build, orchestra
 
 REPO = Path(__file__).resolve().parents[2]
@@ -128,6 +130,7 @@ def test_a_family_whose_latest_take_passed_by_a_hair_is_given_no_other(tmp_path,
     assert hair not in out and fell_to_a_hair not in out
 
 
+@pytest.mark.usefixtures("old_writer")      # (it reads a family in 7/8 on paper, which only the old writer writes)
 def test_a_family_a_new_song_may_not_be_written_in_is_left_out_and_it_is_said_how_many(tmp_path, capsys):
     """The owner's standing rule for new songs, held by the chooser itself ("just new music should be darker", 2026-11-23; the metres from
     the audit of 2026-11-26): Knight Rock in 4/4, Warcraft in 4/4, 6/8 or 3/4, nothing in 5/4 or 7/8, and the family's mode minor, dorian,
@@ -192,6 +195,7 @@ def test_a_family_a_new_song_may_not_be_written_in_is_left_out_and_it_is_said_ho
     assert "NOT FOR A NEW SONG" not in lines[0] and lines[1].endswith("NOT FOR A NEW SONG (7/8)") and lines[2].endswith("STAGED ALREADY")
 
 
+@pytest.mark.usefixtures("old_writer")      # (it writes families in 5/4 and 7/8 on paper, which only the old writer writes)
 def test_a_take_on_paper_is_said_in_its_familys_own_metre(capsys):
     """(2026-12-04, the audit: the metre was printed from the beats in a bar as so many quarters, so a song in 6/8 and one in 7/8 were
     both said to be in 3/4, on the page a night's list is checked by.)"""

@@ -285,6 +285,7 @@ def test_every_company_is_players_the_desk_knows_and_none_is_another_genre_s():
     assert len(signatures) == len(orchestra.COMPANIES)
 
 
+@pytest.mark.usefixtures("old_writer")      # (its plucked celli doubling the bass, and DOUBLES_IN_REACH, are the old writer's)
 def test_a_bass_is_doubled_by_someone_who_can_play_its_line():
     """(2026-11-25, Whaler's Dole and six songs before it: a company's lyre, xylophone or kalimba, given the plucked celli's doubling of the bass, played the bass's line two and three octaves up in the
     bass's channel, 22 dB over the liked stems at 7 kHz.)"""
@@ -307,6 +308,7 @@ def test_a_bass_is_doubled_by_someone_who_can_play_its_line():
         orchestra.DOUBLES_IN_REACH = was
 
 
+@pytest.mark.usefixtures("old_writer")      # (it writes families in five and seven, which only the old writer writes)
 def test_a_fourth_family_of_an_orchestra_s_is_a_company_s_song_and_the_first_three_stay():
     own = {character.name for character in CHARACTERS if character.sounds}              # (a character that names its company has it from its first family)
     fams = [(fam, takes) for fam, takes in build.plan() if fam.character.style == "warcraft" and fam.character.name not in own]

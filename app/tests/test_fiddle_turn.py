@@ -4,10 +4,14 @@ Fury +0.17/+0.12; 99 of the house's 189 judged Knight songs had shared one lead 
 odd take, a band's take and a tune another instrument carries keep theirs, and the guitar keeps its solo."""
 from __future__ import annotations
 
+import pytest
+
 from freerock.studio import build, orchestra
 from freerock.studio.score import Sheet, Voice
 
 PLAN = {fam.name: fam for fam, _ in build.plan()}
+# The turn is the old writer's (build.write makes it only on orchestra.Take's first drafts): a test that writes through
+# build.write writes with that writer (`old_writer`, conftest.py).
 
 
 def _busiest(sheet: Sheet) -> Voice:
@@ -20,6 +24,7 @@ def _notes(sheet: Sheet) -> dict[tuple[str, str], tuple]:
             for channel, parts in sheet.parts.items() for tag, voice in parts.items()}
 
 
+@pytest.mark.usefixtures("old_writer")
 def test_an_even_take_of_a_guitar_led_family_has_its_tune_on_the_fiddle_and_nothing_else_changes(monkeypatch):
     fam = PLAN["pastoral-banner-ride-1"]
     turned = build.write(fam, 2)
@@ -38,6 +43,7 @@ def test_an_even_take_of_a_guitar_led_family_has_its_tune_on_the_fiddle_and_noth
     assert "GUITAR_TURN" not in plain.history[-1]["why"]
 
 
+@pytest.mark.usefixtures("old_writer")
 def test_an_odd_take_and_a_bands_take_keep_the_guitar(monkeypatch):
     fam = PLAN["pastoral-banner-ride-1"]
     odd = build.write(fam, 3)

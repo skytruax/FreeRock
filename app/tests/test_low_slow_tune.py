@@ -10,6 +10,8 @@ from freerock.studio import build, orchestra
 from freerock.studio.score import Note, Sheet, Voice
 
 PLAN = {fam.name: fam for fam, _ in build.plan()}
+# The move is the old writer's (build.write makes it only on orchestra.Take's first drafts): a test that writes through
+# build.write writes with that writer (`old_writer`, conftest.py).
 
 
 def _lead(sheet: Sheet) -> dict[str, Voice]:
@@ -26,6 +28,7 @@ def _notes(sheet: Sheet) -> dict[tuple[str, str], tuple]:
             for channel, parts in sheet.parts.items() for tag, voice in parts.items()}
 
 
+@pytest.mark.usefixtures("old_writer")
 def test_a_slow_horn_tune_with_no_voice_over_g4_is_the_violins_and_nothing_else_changes(monkeypatch):
     fam = PLAN["infernal-warband-halt-2"]                        # Standard-Bearer's Rest, 60 bpm: the demo's first
     lifted = build.write(fam, 1)
@@ -43,6 +46,7 @@ def test_a_slow_horn_tune_with_no_voice_over_g4_is_the_violins_and_nothing_else_
     assert "LOW_SLOW_SINGER" not in plain.history[-1]["why"]
 
 
+@pytest.mark.usefixtures("old_writer")
 def test_a_slow_trombone_tune_with_no_voice_over_g4_is_the_violins_too(monkeypatch):
     # (2026-12-01, the trombone demo: Pig-Iron Gate +0.30/+0.23, Rattlebone Road +0.21/+0.24, Pig-Iron Ward +0.15/+0.15 on the violins)
     # Pig-Iron Gate, 89 bpm: its trombone at B2 to G#4. (Until 2026-12-04 this was Pig-Iron Ward, the demo's third, the trombone at C3 to A#4
@@ -62,6 +66,7 @@ def test_a_slow_trombone_tune_with_no_voice_over_g4_is_the_violins_too(monkeypat
     assert "its tune (trombone) given from trombone" in lifted.history[-1]["why"]
 
 
+@pytest.mark.usefixtures("old_writer")
 def test_a_fast_song_a_companys_take_and_a_tune_with_a_voice_over_g4_keep_theirs(monkeypatch):
     fast = next(fam for fam in PLAN.values() if fam.character.style == "warcraft" and fam.bpm > orchestra.LOW_SLOW_BPM
                 and _busiest(build.write(fam, 1)).instrument == "horns")
@@ -98,6 +103,7 @@ def test_the_move_refuses_a_voice_that_is_not_the_tune_and_one_that_will_not_fit
     assert [(note.start, note.pitch) for note in sheet.parts["texture"]["violins"].notes] == [(0.0, 62)]          # the held note stays
 
 
+@pytest.mark.usefixtures("old_writer")
 def test_with_no_singer_named_the_writer_writes_as_it_did(monkeypatch):
     fam = PLAN["mystic-shadow-council-3"]
     monkeypatch.setattr(orchestra, "LOW_SLOW_SINGER", {})

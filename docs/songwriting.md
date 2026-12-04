@@ -1,7 +1,9 @@
 # FreeRock songwriting handbook
 
 How FreeRock's studio writes, plays, mixes and checks its music, and how to make more of it.
-Written from the code as it stood on 2026-11-17. Read the README first.
+Written from the code as it stood on 2026-11-17. Read the README first. Since 2026-12-04 Warcraft and
+Knight Rock are written by the composer, whose rules come first below; sections 2 to 4, and the dated
+notes in them, are the writer before it.
 `docs/signals-and-channels.md` says how the game moves each channel, and `docs/places.md` what
 plays where.
 
@@ -16,6 +18,107 @@ plays where.
   the code's comments. *Italic* quotations are the code's own comments. `[...]` marks words left
   out: the names of artists and services, and a few oaths. Names of sounds, titles and settings are
   in `code` style.
+
+---
+
+## The composer (studio.compose, edition 1)
+
+Warcraft's and Knight Rock's first drafts are written by `studio/compose/` (`build.write`, with
+`build.COMPOSER` set to `compose`). `FREEROCK_COMPOSER=take` in the environment writes with the old
+writer instead, `orchestra.Take`, as sections 2 to 4 describe it, for a comparison. A sheet says which
+writer and which edition wrote it (`about["writer"]`). Both writers use the same plan: the families,
+their keys, tempos, changes, parts, lengths and levels (2.2, 2.5). The composer writes in 4/4, 3/4 and
+6/8 only, and refuses a family in five or seven. It does the work in this order: the material first,
+then the form, then the players.
+
+**The material** (`material.py`, `accompany.py`, `song.Material`) is written in steps of the scale
+before any instrument is chosen.
+
+- **The motif** is a bar of rhythm (two where bars are short) with one long note. Its shape is
+  counted from the chord's root, so it keeps its intervals in sequence over any chord and its long
+  notes stay on the chord. It has one leap at most, or a skip or two, and a leap is filled within it.
+- **A theme is a period of eight units.** First the motif, its answer, the motif in sequence, and a
+  half close on a long note that is not the key note, then a breath. Then the motif again, the one
+  high point, the drive, and home on the key note, held, then a breath. It lies within a tenth.
+- **The classical rule.** A note longer than a beat, and every note on a strong beat, is a note of
+  the chord. The strong beats are beats 1 and 3 in 4/4, beat 1 in 3/4, and the two dotted quarters in
+  6/8. Such a note may also be an appoggiatura that goes by step to a chord note on the very next
+  note. A weak-beat note of a beat or less off the chord passes (by step, between chord notes, one
+  way) or turns (a step away and back). No note is heard three times running. A leap is left by step
+  the other way. Over 346 themes, 61% of the moves are steps, 24% thirds, 11% leaps and 4% repeated
+  notes.
+- **The second theme** is broad where the first is busy, and the other way about. It sits in
+  another register, on another rhythm and motif shape, begins on another degree, and comes home on
+  the first theme's cadence.
+- **The line under a theme** holds where the tune moves and moves where it holds, going to thirds
+  and sixths at the cadences. It never crosses the tune, and never sits a second or a seventh from a
+  note the tune holds.
+- **The accompaniment.** A heavy band has a riff: power chords on the root with air between them,
+  and a lick down the key's pentatonic into the next root, played plain under a theme. Anyone else
+  has the character's figure: arp, toll, pulse, hammer, gallop, strum, oompah or pattern.
+- **The bass** is written on the kick's strokes: the root on the bar, stepping into each new root,
+  in the lowest octave of its range and never under E1.
+
+**The form** (`arrange.Song`) gives each section of the family its part in the story, at the
+family's own levels.
+
+- **The opening sets the ground.** A band's riff plays alone on one guitar (or the drummer or the
+  bass plays alone, where the character opens that way), and the band joins at the half. An
+  orchestra has its pad and figure, the bass from the half, and over its last four units a phrase of
+  the motif that comes to rest on the key's fifth. Nothing is quoted and left hanging.
+- **A theme is said whole**, as often as the section holds it. The first time it is plain: one
+  singer, the figure or the riff played plain, the pad held, the drums light. When it returns it is
+  enriched: a double in unison or an octave away, the line under it, a fuller groove and fills at
+  the phrases' ends. An arrival is enriched from its first bar.
+- **A rise** says the motif in rising sequence over each run of one chord, and ends on a held chord
+  note. The drums move from the theme's groove to the moment's and roll. For its last beat or two
+  everything that has a pitch lets go, the kick too: a breath before the arrival.
+- **The valley** is one player humming the theme (its quick notes taken up into the long ones), with
+  its lowest note at E3 or over where a player can, else at C3. Once the theme has been heard, it is
+  not the player who first stated it. Under it is a drone: the key note and its fifth (or the key
+  note alone), held low through each statement (from A1 to A3), a third under the tune. It is held by
+  a player that holds a note as long as it is written: the pad's, another pad, a bass, or the line
+  under a tune's, the bowed strings, organs and voices first. A reed never holds it
+  (`orchestra.REEDS`), and the bass leaves the floor to it. Where nobody can (a band whose only held
+  voices are reeds, or whose one holder is humming), the chord is held bar by bar, by no reed, over
+  the bass's roots. 161 valleys of 173 have the drone (every sixth planned family).
+- **The summit** is the tune by everyone, each player in one of five roles: the tune (a singer and
+  its doubles, in unison and octaves), the line under it, the harmony (the pad, voiced under the
+  tune or a third clear over a low one), the bass, and the drums. A band's summit begins with its
+  lead guitar's solo on the tune, embellished with filled thirds and turns on the weak beats, its
+  second half an octave up where the guitar reaches.
+- **The close** plays the ground once more, softening. It brings a phrase of the motif home to the
+  key note, its last unit on the key's own chord. Half of the light wandering and night songs end on
+  the fifth instead. The last note is held over the band's last stroke, then silence.
+
+**The players** (`cast.py`) are chosen after the tunes, by draws of the take's own.
+
+- The first theme's singer is a lead whose range holds the theme whole, a step in from either end.
+  Over a heavy band's riff, one whose tune sits over middle C is three times likelier.
+- The second theme's singer sits where that theme was written: under the first or over it.
+- The pad is never a singer's instrument. The line under a tune is played in the tenor. The bass is
+  an instrument that reaches the bass's register.
+- A band's or a company's own instruments are chosen among, with their own ranges. A borrowed song
+  sings on the band's singers and strums on its strummers. Nothing is given over or moved into range
+  after it is written, so `build.write` skips the band step (`given`, `borrow`) and the old writer's
+  mends of the first draft (`lift_low_tune`, `fiddle_turn`) for the composer.
+
+**The rhythm section** (`drums.py`) plays the character's grooves (`orchestra.GROOVES`), one for
+each theme, laid with the form, and the bass strikes with the kick. **Playing:** each note is as hard
+as its section's level (0.18 + 0.74 × level), with the role's own lift (the tune +0.06, the pad −0.16,
+the drone −0.2) and its phrase's shape. The pads swell through each phrase. The old writer's pedals
+and breaths are given by role. The desk then stacks on the sheet as before ("What the desk stacks on",
+3.8).
+
+Every draw is a `random.Random` of the take's own, named for what it decides (`song.stream`), so the
+same family and take always write the same song. `tests/test_compose.py` holds these rules over a
+sample of every style, meter, dark mode and length of theme.
+
+**Not yet in the composer:**
+
+- a harmonica's solo as a harp player plays it (4.10; the composer's solos are the lead guitar's);
+- the war drums' ensembles, the cymbal swells, the gongs and the Muse percussion colors;
+- a second riff for the second theme.
 
 ---
 
@@ -304,6 +407,12 @@ asks for them. Whether the TR-8 kicks are that short is (unconfirmed).
 
 ## 2. A track's shape
 
+*Sections 2 to 4, and the dated notes in them, describe the old writer (`orchestra.Take`), which has
+written a first draft only with `FREEROCK_COMPOSER=take` since 2026-12-04; the composer's rules are in
+the first section. The plan in this section (the story words, the parts, their lengths and levels, the
+characters and families, the pieces) is both writers'. What the players do in each part (2.2's last
+column, 2.4's heavy writing) is the old writer's.*
+
 ### 2.1 The five story words
 
 The player knows five words for where a piece stands (`forever.STORY`). Long tracks use three of
@@ -539,6 +648,10 @@ bucket is built.
 ---
 
 ## 3. Warcraft, as orchestra.py writes it
+
+*The old writer's (`FREEROCK_COMPOSER=take`); the composer's rules are in the first section. What the
+desk stacks on (3.8), the score MuseScore is given (3.9, `muse.score`) and the humanizing (3.10) are
+both writers'.*
 
 `Take.__init__` runs `cast`, then `lead`, `texture`, `rhythm`, `bass`, `drums`, `war_drums` and
 `marks` (which ends with `colours`). Everything is written in steps of the scale (`theory.Line`)
@@ -1129,6 +1242,9 @@ same every time.
 ---
 
 ## 4. Knight Rock
+
+*The old writer's (`FREEROCK_COMPOSER=take`); the composer's rules are in the first section. The bands
+and their instruments (4.1, 4.11) are both writers'.*
 
 Knight Rock is written by the same `orchestra.Take` with `Character.band` set. It keeps the nine
 parts and their levels. This is what differs.

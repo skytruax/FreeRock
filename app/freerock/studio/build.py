@@ -493,7 +493,7 @@ def stage(fam: Family, take: int) -> dict:
     return perform(revised or write(fam, take))
 
 
-# Which writer writes a take's first draft (2026-12-04: "we only want new fixed shit, so either fix it or start over"):
+# Which writer writes a take's first draft (2026-12-04: "new fixed songs, so fix them or delete them"):
 # "compose", the composer written afresh that day (studio.compose: material first, then form, then the players), or
 # "take", the writer before it (orchestra.Take), kept so that the two can be put side by side. FREEROCK_COMPOSER in the
 # environment chooses the other for a run. A sheet says which wrote it and which edition (`about["writer"]`); a sheet

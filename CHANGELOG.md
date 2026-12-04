@@ -72,6 +72,16 @@ dictated, where it drove the change.
   from 37% to 5% and its slurred ones from 50% to 88%; a guitar solo had no slur at all). The humanising no longer moves the strength of
   their notes, which MuseScore hears only as one of seven dynamics: one note in five had come under another dynamic than written, and none
   of 74 written accents was left; in new sheets none now, and all 74.
+- **"new fixed songs, so fix them or delete them"**: new Knight Rock and Warcraft songs are written by a new composer
+  (`app/freerock/studio/compose/`), which writes the material first, then the form, then the players. The material is a motif and two
+  themes, each an eight-unit period whose long notes and strong-beat notes are on their chords, with passing notes and neighbors between
+  (over 346 themes, 61% of the moves are steps); a line under each tune that moves where it holds; a band's riff or the character's
+  figure; and a bass on the kick. The form says each theme whole, plainly and then enriched, rises in rising sequence with a breath
+  before the arrival, sings the valley over a low drone of the key note and its fifth (never on a reed), gives everyone at the summit
+  one of five roles, and comes home to the key note at the close, then stops. The players are chosen for those tunes from the
+  character's, the band's or the company's own instruments, and nothing is moved after it is written. It writes in 4/4, 3/4 and 6/8
+  only. The old writer, with the day's mends above, stays beside it for comparison (`FREEROCK_COMPOSER=take`), and a sheet says which
+  writer wrote it. No song has been made with the composer yet; the songs already made keep their sheets.
 
 ## 2026-12-03: the fiddle takes its turn
 

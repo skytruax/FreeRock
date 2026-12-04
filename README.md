@@ -332,9 +332,12 @@ The studio (`app/freerock/studio/`) makes the music, from the first note to the 
 the bucket.
 
 **1. Write.** The writers compose in Python, as notes with dynamics, articulations and a form.
-`orchestra.py` (run by `build.py`) writes Warcraft and Knight Rock: themes, counter-melodies,
-ostinati and riffs, voiced for the instruments that will play them, with levels drawn through
-each section. `house.py` writes the House tracks: grooves, chords, plucks, risers and drops.
+Warcraft and Knight Rock are written by the composer (`studio/compose/`, run by `build.py`). It
+writes the material first: a motif, two themes whose long notes sit on their chords, the line under
+each, and a riff or a figure with a bass on the kick. Then it writes the form, and only then chooses
+the players from the song's own instruments. `orchestra.py` plans the families, and its older writer
+still writes on request (`FREEROCK_COMPOSER=take`). `house.py` writes the House tracks: grooves,
+chords, plucks, risers and drops.
 
 **2. Play.** Every part is performed by recorded instruments. The orchestra is MuseScore Studio
 with Muse Sounds: 117 recorded instruments covering strings, brass, woodwinds, choir, harp,
@@ -558,7 +561,7 @@ protocol/          the strip's format and its test vectors
 app/freerock/      the program: the game link (beacon, state, server, web/sensor.py), places
                    (atlas, kinds), what plays (director, conductor, forever, web/player), and
                    the commands (cli, musiccli)
-app/freerock/studio/   the studio: writers (orchestra, build, house), players (muse,
+app/freerock/studio/   the studio: writers (compose, orchestra, build, house), players (muse,
                    sounds, sfz, reaper, club), the desk, the ear
 app/tests/         the Python tests
 tools/             the listening pages, render tools, the Lua tests, the simulator, these pictures
