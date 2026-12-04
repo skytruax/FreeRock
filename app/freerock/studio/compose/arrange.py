@@ -53,6 +53,9 @@ class Song:
     channel and name), `solo_key`, `soft_war`."""
 
     def __init__(self, fam: Family, take: int):
+        if fam.metre not in material.STRONG:
+            raise ValueError("%s is in %s: the composer writes in %s only (2026-11-26: nothing new in 5/4 or 7/8)"
+                             % (fam.name, fam.metre, ", ".join(material.STRONG)))
         self.fam, self.take, self.ch = fam, take, fam.character
         ch = self.ch
         self.beats, self.group = fam.beats, fam.group
@@ -86,8 +89,8 @@ class Song:
         self.voicing: list[int] = []
         self.homes: dict[tuple[str, str], int] = {}     # (the key note each line was last counted from)
         self.heard: set[str] = set()                    # (the themes said so far)
-        self.last_bass = self.cast.bass.inst.low + 7    # (the bass begins low in its range, and each root is near the last)
-        self.bass_top = self.cast.bass.inst.low + 14    # (the bass lives in the lowest octave and a bit of its range)
+        self.last_bass = max(self.cast.bass.inst.low, 28) + 7    # (the bass begins low in its range, and each root is near the last)
+        self.bass_top = max(self.cast.bass.inst.low, 28) + 14    # (the bass lives in the lowest octave and a bit of its range)
         for index, (section, first, key, chords) in enumerate(self.spans):
             self.write(index, section, first, key, chords)
         self.breathe_before_arrivals()
@@ -404,9 +407,15 @@ class Song:
         if under[1] - under[0] >= width:
             return under
         over = (max(inst.low, span[1] + 3), min(inst.high, span[1] + 3 + 2 * width, 81))
-        if self.doubled(at) or over[1] - over[0] < width:
+        if self.doubled(at) or self.soloing(at) or over[1] - over[0] < width:
             return None                                    # (over a doubled tune, or high over a high one, a part would only shrill)
         return over
+
+    def soloing(self, at: float) -> bool:
+        """Whether a solo sounds in the phrase about a bar."""
+        first, last = self.phrase_of(at)
+        return any(role == "solo" and any(note.start < last and note.start + note.length > first for note in self.voices[channel][name].notes)
+                   for (channel, name), role in self.roles.items())
 
     def doubled(self, at: float) -> bool:
         """Whether a double sounds with the tune about a bar."""
@@ -467,14 +476,16 @@ class Song:
                 pitch = guitar + before - 12
                 while pitch > player.inst.high:
                     pitch -= 12
-                if not any(abs(pitch - other) < 3 for other in self.sounding_tune(at + start, length)):
+                sung = self.sounding_tune(at + start, length)
+                if not sung or pitch <= min(sung) - 3:
                     self.put(voice, player.inst, at + start, length, pitch, loud * 0.92)
                 continue
             target = (after or chord) if kind == "push" else chord
             sung = self.sounding_tune(at + start, length)
-            for pitch in self.power_chord(key, target, player):
-                if any(abs(pitch - other) < 3 for other in sung):
-                    continue                                   # (the riff leaves the tune its room)
+            chord_notes = self.power_chord(key, target, player)
+            for pitch in chord_notes:
+                if pitch != chord_notes[0] and sung and pitch > min(sung) - 3:
+                    continue                                   # (the riff leaves the tune its room: nothing of it over the tune)
                 self.put(voice, player.inst, at + start, length, pitch, loud * (0.85 if kind == "stab" else 1.0))
             out.append(start)
         return out
@@ -563,10 +574,11 @@ class Song:
         player = self.cast.bass
         inst = player.inst
         span = self.tune_span(at)
-        top = min(inst.low + 12, span[0] - 12) if span else inst.low + 12
-        top = max(top, inst.low + 11)
+        floor = max(inst.low, 28)                       # (no lower than a bass guitar's open E: under it a line is a rumble)
+        top = min(floor + 12, span[0] - 12) if span else floor + 12
+        top = max(top, floor + 11)
         root_class = key.pitch(chord.root % 7, 60, chord) % 12
-        roots = [pitch for pitch in range(inst.low, top + 1) if pitch % 12 == root_class]
+        roots = [pitch for pitch in range(floor, top + 1) if pitch % 12 == root_class]
         root = min(roots, key=lambda pitch: abs(pitch - self.last_bass))
         base = root - key.scale[chord.root % 7] - chord.bend(chord.root % 7)
         notes = accompany.bass_bar(chord, after, onsets, self.beats, way)
@@ -743,10 +755,10 @@ class Song:
                 else:
                     self.pad_bar(key, chord, at, level, held=True)
                 bass = self.cast.bass
-                home = key.home(bass.inst.low + 7)
-                while home - 2 < bass.inst.low:
-                    home += 12
-                self.put(self.voice("bass", bass, "", "bass"), bass.inst, at, hold, key.pitch(chord.root, home, chord), strength)
+                floor = max(bass.inst.low, 28)
+                root_class = key.pitch(chord.root % 7, 60, chord) % 12
+                last = min((pitch for pitch in range(floor, floor + 12) if pitch % 12 == root_class), key=lambda pitch: abs(pitch - self.last_bass))
+                self.put(self.voice("bass", bass, "", "bass"), bass.inst, at, hold, last, strength)
                 self.strike(kit.Bar(strokes=[kit.Stroke("boom", 0.0, strength), kit.Stroke(groove.get("hit") or "crash", 0.0, strength)]), at, key, chord)
                 break
             fading = level * (1.0 - 0.3 * bar / bars)

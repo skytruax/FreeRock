@@ -98,7 +98,13 @@ class Cast:
         leads = self.voices(ch.leads, "lead") + (self.voices(("lead guitar",), "lead") if heavy_band else [])
         others = self.voices(tuple(ch.leads) + tuple(ch.under) + tuple(ch.strong) + tuple(pad for pad in ch.pads if pad in SINGERS), "lead")
         self.tune: dict[str, Player] = {}
-        singer = self.choose(leads, steps["first"], key, weights=lambda index, each: 2.0 if index == 0 else 1.0) \
+        # (Over a band's riff a singer whose tune sits over middle C is far likelier: under it, the tune is inside the riff.)
+        def over_riff(each: Player) -> float:
+            if not heavy_band:
+                return 1.0
+            base = fit(steps["first"], key, each.inst)
+            return 3.0 if base is not None and statistics.median(key.pitch(step, base) for step in steps["first"]) >= 60 else 1.0
+        singer = self.choose(leads, steps["first"], key, weights=lambda index, each: (2.0 if index == 0 else 1.0) * over_riff(each)) \
             or self.choose(others, steps["first"], key) or self.choose(others, steps["first"], key, margin=0)
         if singer is None:
             raise ValueError("%s %d: nobody in the palette holds the first theme (%s) whole" % (fam.name, take, ", ".join(ch.leads)))
@@ -127,6 +133,8 @@ class Cast:
         self.tune["second"] = second_singer
         # --- the harmony first (the line under a tune is not played by the instrument that holds the chords) --------------
         pads = self.voices(ch.pads, "texture")
+        sung_by = {self.tune["first"].played, self.tune["second"].played}
+        pads = [each for each in pads if each.played not in sung_by] or pads      # (a tune is not sung by the instrument holding its chords)
         self.pad = rng.choice(pads) if pads else None
         self.pad_way = rng.choice(ch.pad_ways)
         # --- doubles and counter-lines ----------------------------------------------------------------------------------
@@ -165,9 +173,12 @@ class Cast:
         self.riff = self.voice("rhythm guitar", "rhythm") if heavy_band else None
         self.single = self.voice("single guitar", "rhythm") if heavy_band else None
         self.lead_guitar = self.voice("lead guitar", "lead") if ch.band else None
-        basses = self.voices(ch.basses, "bass")
+        # (A bass is played by an instrument that reaches the bass's register: where a company plays a plucked bass of the
+        # palette on its kalimba or its lyre, the company's own basses' part plays the bass instead.)
+        basses = [each for each in self.voices(ch.basses, "bass") if each.inst.low <= 45] \
+            or [each for each in self.voices(("basses", "basses slow", "acoustic bass"), "bass") if each.inst.low <= 45]
         if not basses:
-            raise ValueError("%s: no bass in the palette" % fam.name)
+            raise ValueError("%s %d: nothing in the palette (%s) reaches the bass's register" % (fam.name, take, ", ".join(ch.basses)))
         self.bass = rng.choice(basses)
         self.kit = sounded(self.band, "kit " + ch.kit)
         self.drums = [each for each in ch.drums if playable(each)]

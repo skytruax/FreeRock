@@ -756,13 +756,14 @@ def theme(rng: random.Random, chords: list[Chord], scale: tuple[int, ...], metre
 
     Where nothing comes out, it tries again with one thing let go at a time, in this order: the most singable motifs
     first (all of them, drawn at random); the contrast's shape (its rhythm is still another); the degree it does not begin
-    on; and last, with twice the tries, where the drive ends (anywhere within a fourth of home). A theme that does not come
-    out after all of that is an error."""
-    options = cells(metre, beats, unit, dense, beats * 60.0 / bpm)
+    on; with twice the tries, where the drive ends (anywhere within a fourth of home); and last, the other density's
+    rhythms (a broad theme's few notes, all on the chord, cannot always come down over one chord held three bars). A theme
+    that does not come out after all of that is an error."""
     whole = unit * beats
-    rounds = [(True, True, True, False), (False, True, True, False), (False, False, True, False), (False, False, False, False),
-              (False, False, False, True)]
-    for best_first, keep_shape, keep_degree, loose in rounds:
+    rounds = [(True, True, True, False, dense), (False, True, True, False, dense), (False, False, True, False, dense),
+              (False, False, False, False, dense), (False, False, False, True, dense), (False, False, False, True, not dense)]
+    for best_first, keep_shape, keep_degree, loose, busy in rounds:
+        options = cells(metre, beats, unit, busy, beats * 60.0 / bpm)
         motifs: list[tuple[float, Motif]] = []
         for cell in options["motif"]:
             flags = resting(cell, beats, metre)
