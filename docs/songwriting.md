@@ -863,7 +863,13 @@ notes for the orchestra, march, folk, hands, wood, rock and room kits.
   a roll of sixteenths over the last bar (two in heavy music, doubled in the climb), from 0.2 to 0.9.
 - **Moments**: the moment's groove (0.85 at the arrival), the hit on the first beat (with the
   character's pitched drums in heavy music), a four-stroke fill every eighth bar.
-- **Open and close**: the theme's groove on every other bar of the first half, at 0.7.
+- **Close**: the theme's groove on every other bar of the first half, at 0.7. **Open**: what is
+  written for the opening, and nothing else: an orchestra's walking opening has no drums; a band that
+  opens on one guitar or on its bass has only the sticks' count-in on its last bar; where the drummer
+  opens, the theme's groove once a bar and a crash at the half; a fight, a crash and the big drum on
+  its first bar, then the groove. (2026-12-04, the audit: until then the opening fell into the close's
+  branch, by an accident of 17 November, and this line had recorded the accident as the rule: 13,986
+  strokes in 278 openings, 1,428 of them written twice at one moment; now 6,734 and 29.)
 - Where the big drums play, the orchestra's own low drums leave the low end to them and the timpani
   only mark the bar. Timpani take the key note or the fourth below, whichever is in the chord.
 
@@ -1239,9 +1245,10 @@ standing riff listens the same way, below). Six of the third round's characters 
 together with the first theme.* In heavy band music the opening's riff is the LP alone (`single
 guitar`), thin, without chugs or licks. The bass holds the key note under it, and in an opening of
 16 bars or more goes with the chord where the harmony leaves home (the riff's fourth, a flat
-seventh) and comes back with it: the boredom meter had found one held note 27 bars long. The drums play the
-groove on every other bar of the opening's first half, and on its last bar the sticks count the
-band in. The reason was measured: *distorted guitars hardly grow softer when played softly*, and the
+seventh) and comes back with it: the boredom meter had found one held note 27 bars long. The drums keep
+out of the opening until its last bar, where the sticks count the band in. (Until 2026-12-04 they
+played the theme's groove on every other bar of its first half, by the accident told in the list
+of the drums above, under the close and the opening.) The reason was measured: *distorted guitars hardly grow softer when played softly*, and the
 band's pieces swung 8 dB from quietest to loudest where the orchestra's swung 18.
 
 ### 4.5 The clean-guitar valley
@@ -1428,7 +1435,10 @@ before the bar line it reaches and taken up again on it. A bagpipe's bag holds i
   take: the blues climb, up the octave and down, the shuffle, the pedal), the second time with a leap
   to the octave, the octave pumped with passing notes in the third bar of four, and in the break's last
   bar a run up the blues scale into the band's entry. The guitars and the lead rest (`make_room`), the
-  drummer keeps time lightly (hat, kick, backbeat) with a fill into the band.
+  drummer keeps time lightly (hat, kick, backbeat) with a fill into the band. The riffs are written in
+  four: in 3/4 a bar plays the riff's first three beats as written and six eighths of the octave
+  (2026-12-04: the riff had been stretched over the bar, its eighths every 0.375 of a beat against the
+  drummer's hat); 6/8, 5/4 and 7/8 are still stretched, and riffs of their own are still to be written.
 - *A band's riff guitars are the band's whole accompaniment*: heavy band music has no second figure;
   lighter bands do.
 - War drums play only in a band's rises (and in a fight, as it opens and in its valley).
@@ -1702,8 +1712,12 @@ reach, how much of the tune lies under the riff, the mud and the glare against t
 **Who solos.** A solo was the lead guitar's, the fiddle's and the like; a song sung low solos whoever leads its summit (`SOLOISTS_LOW`: the viola, the cello, the
 clarinet, the trombone, the horns and the saxophones too), to the top each has (`SOLO_TOP`). Three in ten of the two new rounds' songs had no solo before it.
 
-A band's instrument is given its notes within its own range (`orchestra.given`): the writer wrote for the one it names, and an organ's top chord is out of the
-horns' reach, so a note past the range goes an octave or more into it.
+A band's instrument is given its notes within its own range (`orchestra.given`, and `borrow` for a borrowed song): the writer wrote for the one it names, and an
+organ's top chord is out of the horns' reach. The line is moved as a player moves one (`orchestra.fitted`, 2026-12-04): whole, by the octaves that leave the
+fewest notes outside; where it does not fit whole, phrase by phrase (the notes between rests of a beat); and a phrase is broken only where it is wider than the
+instrument, where the line itself leaps. (Until then each note outside went an octave into the range by itself, so a phrase written B-flat 5, C6, D6 was played
+B-flat 5, C6, D5: in 471 takes of bands and companies, 102,280 steps inside a phrase were split so, now 13,530, most of them on instruments an octave and a half
+wide: the riff sax, the torn bass, the lyre, the erhu, the bagpipe.)
 
 **The balance** is each band's own too (`build.BAND_BALANCE`, dB over or under the band's places): the doom's guitars and bass 1 nearer and its drums 1 back, the chop's
 drums 1 nearer and its guitar 1.5 back, the lounge's and the twang's singers 0.5 over with the rest back, the cathedral's organ 0.5 and its choir 1 nearer.

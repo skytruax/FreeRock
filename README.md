@@ -344,18 +344,20 @@ ten octaves from 20 Hz to 20 kHz and sets it against the stems that were liked. 
 also checked as they render: the moment has to be the loudest part, nothing may clip, the chords
 and the tune have to be in tune and in the key, and the drums on time.
 
-**5. Judge.** Three judges that listen score every new take, in every style, on this machine
-(`tools/judges.py`, in an environment of its own under `var/tools/judges`; no audio leaves it):
+**5. Judge.** The listener's ear decides (below, "How the songs are judged"). Three judges that listen
+can read a take, in every style, on this machine, as a floor for plain faults and a pointer to where
+to listen first (`tools/judges.py`, in an environment of its own under `var/tools/judges`; no audio
+leaves it):
 [TuneJury](https://github.com/yonghyunk1m/TuneJury), which predicts how much a listener would prefer
 a piece as music of its kind (each style is judged against its own brief, "instrumental 1970s hard
 rock, a riff band...", "orchestral fantasy adventure game soundtrack...", "progressive house...");
 [SongEval](https://github.com/ASLP-lab/SongEval)'s musicality, memorability, coherence and clarity of
 structure, learned from professional listeners' ratings; and Meta's
 [Audiobox Aesthetics](https://github.com/facebookresearch/audiobox-aesthetics) for enjoyment and
-production quality. They hear each part of a song's story, so they point at the weak part as well as
-the weak take, and every change to the writing is judged on the same takes before and after. None of
-them was trained on long instrumental game music, so they vote and point rather than being chased:
-the owner's ear decides. `--watch` judges each take as it is made.
+production quality. They hear each part of a song's story, so they can point at the weak part as
+well as the weak take. None of them was trained on long instrumental game music, and none has been
+checked against the listener's liking of any one song: a score never brings a song into the player,
+keeps a revision or changes a rule of the writer. `--watch` reads each take as it is made.
 
 **6. Keep.** A finished track is written as a 24-bit FLAC stem for each channel that plays, with
 its sections, its kinds of place and moment, its key and its tempo (`track.json`). `freerock

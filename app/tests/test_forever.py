@@ -146,12 +146,20 @@ def test_the_bought_phrases_of_the_first_days_are_spoken_of_without_their_seller
     """(2026-12-04, the audit: four lines of the tree still named the service the first plan bought its music from. Nothing is bought
     from it again and its code is gone; what is left of those days is spoken of as that, loose phrases bought in the project's first
     days.) The name is put together here so that this file does not hold it either."""
+    import subprocess
     from pathlib import Path
     name = "eleven" + "labs"
     root = Path(__file__).resolve().parents[2]
-    texts = [path for folder in ("app/freerock", "app/tests", "tools", "docs", "protocol", "FreeRock") for path in sorted((root / folder).rglob("*"))
-             if path.is_file() and path.suffix in (".py", ".md", ".js", ".lua", ".html", ".css", ".sh", ".json", ".txt", ".toml")]
-    texts += [root / "README.md", root / "CHANGELOG.md"]
+    # What the repository holds, and only that: a checkout also has files git ignores (the first days' paid experiments in tools/spikes,
+    # the simulator's output), which are not published. (Where there is no git, every file of these folders is read instead.)
+    try:
+        tracked = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, check=True).stdout.decode("utf-8").split("\0")
+        files = [root / each for each in tracked if each]
+    except (OSError, subprocess.CalledProcessError):
+        files = [path for folder in ("app", "tools", "docs", "protocol", "FreeRock") for path in sorted((root / folder).rglob("*"))]
+        files += [root / "README.md", root / "CHANGELOG.md"]
+    texts = [path for path in files if path.is_file() and path.suffix in (".py", ".md", ".js", ".lua", ".html", ".css", ".sh", ".json", ".txt", ".toml")]
+    assert len(texts) > 100, "the tree was not found (%d files)" % len(texts)
     named = [str(path.relative_to(root)) for path in texts if name in path.read_text(encoding="utf-8", errors="replace").lower().replace(" ", "")]
     assert named == []
 

@@ -28,6 +28,17 @@ dictated, where it drove the change.
   through.
 - `tools/suite.sh`: the whole suite's recipe, its three parts and one last line, is in the repository. It had been a script outside
   git, copied for each branch.
+- **"new fixed songs, so fix them or delete them"**: every song made so far is out of the player, kept staged, until it is written again
+  and the listener has said it is good. A style whose every song rests is now built with none and swapped in, and built again later:
+  the swap had refused a bucket with no songs, and a style whose bucket was empty could not be built again.
+- An opening has its own drums. Since 17 November it had fallen into the close's branch and had the theme's groove on every other bar
+  of its first half: in the orchestra's walking openings, which have no drums written, in bands' openings on one guitar before the
+  sticks count the band in, and a second time over the drummer's own opening. In 278 openings, 13,986 strokes, 1,428 of them written
+  twice at one moment; now 6,734 and 29.
+- A band's or a company's instrument takes a line over whole: moved by octaves as a line, phrase by phrase where it does not fit, and
+  broken only where a phrase is wider than the instrument. Each note outside the range had gone an octave by itself, so a tune written
+  B-flat, C, D was played B-flat, C and the D an octave down. Companies' takes with the fault 101 of 221, now 8; bands' 23 of 250, now 11.
+- A heavy band's bass break in 3/4 plays its riff's first three beats as written, not a four-beat riff stretched over the bar.
 
 ## 2026-12-03: the fiddle takes its turn
 
