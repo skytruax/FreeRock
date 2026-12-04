@@ -11,6 +11,23 @@ dictated, where it drove the change.
   takes of a family had come to differ in who sings; on the evening before, ten of the eleven Knight Rock songs heard had their five
   channels from two to five takes, mixtures nobody had heard or judged. A take is now played whole, every channel its own. `?lend=1` in
   the player page's address brings the lending back for a comparison by ear.
+- **"fix everything"**, after the audit of the code that those words had asked for. What the README and `docs/plan.md` say of taste and
+  judgement is true again: the listener's ear decides what comes into the player and what is changed, and a model's score is a floor
+  for plain faults and a pointer. Since 26 November one model alone, reading two minutes of a song of eight, had decided what came in
+  and which revisions were kept, against the rule the judges came in under ("voters and pointers, never targets"). Admission by the
+  gate each night is stopped.
+- `tools/revise.py` keeps the take before every revision, not only before the first, and `--back` puts back the take from before the
+  last revision that stands, one revision each time it is said, and says which. A song revised twice had lost its kept revision when
+  it was put back (Smoking Crown II, 1 December). The take it puts back from is kept as well: a song is changed only beside itself.
+- **"just new music should be darker"** (2026-11-23), and no more songs in five or in seven (the audit of 2026-11-26):
+  `tools/next_takes.py` holds that itself now, where only a scratch script had. A family a new song may not be written in is left out
+  and counted: a new Knight Rock song is in 4/4, a new Warcraft song in 4/4, 6/8 or 3/4, both in minor, dorian or phrygian. And a song
+  in 6/8 or 7/8 is said to be in that, not in 3/4.
+- `tools/gate.py` no longer ends as if all were well when there was nothing to read or to check: a tag nothing rests under, and a
+  label nothing was read under, are said on standard error and end with 2. The night's script had taken a wrong tag for a tag read
+  through.
+- `tools/suite.sh`: the whole suite's recipe, its three parts and one last line, is in the repository. It had been a script outside
+  git, copied for each branch.
 
 ## 2026-12-03: the fiddle takes its turn
 

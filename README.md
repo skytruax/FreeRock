@@ -374,8 +374,13 @@ A bucket is built again beside the one that plays and put in its place in second
 
 ## How the songs are judged
 
-The studio cannot hear, so it measures, and since 19 November three models that listen give every
-new take a score, in every style, part by part (`tools/judges.py`; they run on this machine):
+**The listener's ear decides** what comes into the player and what is changed. FreeRock has one
+listener, and nothing it measures has been shown to tell a song they like from one they do not ("the
+music sounds really terrible, i think we need to do an overhaul on how we do taste and judgement, the
+new arrangements feel random and unmusical", 4 December 2026).
+
+The studio cannot hear, so it measures, and three models that listen can read a take
+(`tools/judges.py`; they run on this machine):
 
 | Judge | What it scores | Scale |
 |---|---|---|
@@ -383,54 +388,49 @@ new take a score, in every style, part by part (`tools/judges.py`; they run on t
 | [SongEval](https://github.com/ASLP-lab/SongEval) | musicality, memorability, coherence, clarity of structure | 1 to 5 |
 | [Audiobox Aesthetics](https://github.com/facebookresearch/audiobox-aesthetics) | enjoyment of the content (CE) and production quality (PQ) | 1 to 10 |
 
-Each song is cut into the nine parts of its story (open, first theme, second theme, build, arrival,
-valley, climb, summit, close), twenty seconds of each is judged at one loudness, and the scores are
-kept in `var/passes/judged3.jsonl`; `var/listen/judges.html` shows them beside the music. What they
-said first (19 November): a change to the writing (new licks, a climbing build) moves them little,
-since a fill or a build is a small share of a song; they tell kinds of song apart (a boss fight
-+0.55 on TuneJury's hard-rock brief, walking songs +0.23 to +0.33); and they point at the weak
-part of a song (a band's close, where the riff dies away, scored lowest).
+**A score is a floor and a pointer.** It may turn away what is plainly broken (silence, clipping, a
+missing channel) and say where to listen first. It is never the reason a song comes into the player,
+a revision of a song is kept or a rule of the writer changes. None of the three was made for long
+instrumental game music, and none has been checked against the listener's liking of any one song.
 
-**Each score has its own levers, and every pass works on one.** The loop reads the scores after each
-night, finds the score and the part of the story that fall lowest for a style, or that fell after
-the latest change by more than the judge's noise (TuneJury 0.15, SongEval 0.08, Audiobox 0.15), and
-tries the lever that answers it on one or two takes before and after:
+That was the rule from the day the judges came in, 19 November ("voters and pointers, never
+targets"), and it was not kept. From 26 November SongEval read alone, two minutes of a song of about
+eight, and its number decided what came into the player (the gate, below), which revisions of a song
+were kept and what was written next. The audit of 4 December ended that. The readings stay in
+`var/passes/judged3.jsonl`, and `var/listen/judges.html` shows them beside the music.
 
-| Score | What it hears | The levers |
-|---|---|---|
-| TuneJury | music of the kind the brief names, and a listener's pick | the style's own sound forward (a band's riff and distorted guitars, an orchestra's brass and war drums, House's kick and drops); each part's energy right for its role; an ending that lands rather than dies |
-| SongEval musicality | the tune and the harmony | the tune's shape (steps, leaps answered, phrases ending on chord tones), richer chords, the counter-melody |
-| SongEval memorability | a hook that comes back | the theme's opening at every moment, a riff of the song's own, fewer unrelated figures |
-| SongEval coherence | the parts belonging together | variations of one idea rather than many (a song's fills drawn from one figure), smooth ways from part to part |
-| SongEval clarity | a structure you can hear | stops, fills into each part, contrast between parts |
-| Audiobox CE and PQ | the sound itself | the desk: balance, tone, punch, nothing harsh or muddy |
-
-A change is kept only when the score it aims at rises and none of the others falls beyond its
-noise, and the owner's ear has the last word. None of the three was made for long instrumental game
-music, so the scores point the way rather than set the goal.
+**A song is played whole**, every channel from its own take, so what is read is what is heard. Until
+4 December the player gave each channel of a song to any take of its family, and every take has
+tunes of its own: no judge and no listening page had heard those mixtures.
 
 ## The gate
 
-Since 26 November nothing new is in the player until the judges have held it to the music that was
-liked ("most of the music we heard last night sucked, the new bands a lot of time just sound random").
-Every staged take the player does not have rests (`tools/rest.py new`, run before every build).
-SongEval reads it whole (`tools/gate.py read`), and `tools/gate.py check` passes it only when both its
-mean and its memorability reach the lower quartile of the liked songs' own readings in its style: as of
-December, Knight Rock 3.08 and 3.01, Warcraft 2.71 and 2.65, House 2.82 and 2.77. What passes comes back
-(`tools/rest.py back`) and the style's bucket is built again beside the one that plays.
+**Admission by the gate each night is stopped** (4 December 2026). Nothing comes into the player on a
+score: a new song waits for the listener's word, as a band's song has since 26 November.
 
-A song that one of the bands, companies or acts plays, rather than the house's own players, never comes
-in on the judges' word alone. It waits on the gate's page (`tools/gate_page.py`, `var/listen/gate.html`),
-band by band with each band's record, until the listener says. After every build `tools/standing.py`
-checks that each bucket is whole and that nothing is in it the gate did not let in, a band's song
-without the listener's word included.
+From 26 November ("most of the music we heard last night sucked, the new bands a lot of time just
+sound random") every staged take the player did not have rested (`tools/rest.py new`), SongEval read
+it (`tools/gate.py read`), and `tools/gate.py check` passed it when its mean and its memorability both
+reached the lower quartile of "the liked library" in its style: Knight Rock 3.08 and 3.01, Warcraft
+2.71 and 2.65, House 2.82 and 2.77. What passed came back each morning (`tools/rest.py back`), over
+three hundred songs in all. The audit found what that stood on: the library is the takes a watch
+happened to read between 19 and 23 November, not songs the listener had said they liked, and its
+lower quartile passes three of its own four songs by construction.
 
-A song that was liked is changed only beside itself. A revision of its sheet (`tools/revise.py`, with a
-recipe or `--swap <voice> <instrument>`) is performed while the take of before is kept, read beside it
-(`tools/revisions.py`), and kept only when both scores rise by a tenth; otherwise `revise.py --back`
-puts the old take back. What a night makes next is chosen on paper first (`tools/next_takes.py`), and
-`tools/cycle.py` keeps the standing round: new songs where a style has fewest, and ten old ones tested
-in every style.
+What stands. A new take still rests (`tools/rest.py new`, run before every build). `gate.py read`
+and `gate.py check` still read a song and hold it to that bar, as a pointer. A song that one of the
+bands, companies or acts plays waits on the gate's page (`tools/gate_page.py`,
+`var/listen/gate.html`), band by band with each band's record, until the listener says; the house's
+own players' songs now wait for the same word. After every build `tools/standing.py` checks that
+each bucket is whole and that nothing is in it that was not let in.
+
+A song in the player is changed only beside itself, and only on the listener's word. `tools/revise.py`
+(with a recipe or `--swap <voice> <instrument>`) keeps the take before every revision, and
+`revise.py --back` puts them back one revision at a time. `tools/revisions.py` reads a revision beside
+its take of before; a rise of a tenth in both scores used to keep it, and no score keeps one now.
+`tools/next_takes.py` lists on paper the families a further song could be written in (a new Knight
+Rock song in 4/4, a new Warcraft song in 4/4, 6/8 or 3/4, both in minor, dorian or phrygian), and
+`tools/cycle.py` keeps the round's books. Neither puts a song in the player.
 
 ## Commands
 

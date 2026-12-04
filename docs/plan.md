@@ -48,8 +48,10 @@ These come from Sky, mostly while playing, and every part of FreeRock answers to
 - **Real instruments, mixed like a record.** Real recordings and an orchestra's samples, played and mixed
   in REAPER with real effects; every instrument crafted and measured; everything kept as FLAC.
 - **The numbers find what to listen to; the ear decides.** Each piece is measured against stems Sky
-  liked, but what Sky hears wins: a new instrument or sound is heard as a demo before it is used. Between two
-  sounds the numbers and the judges choose, and Sky steps in with what they do not like.
+  liked, but what Sky hears wins: a new instrument or sound is heard as a demo before it is used. A number, a
+  judge's score among them, is a floor for plain faults and a pointer to where to listen; it is never why a song
+  comes into the player or a revision is kept (2026-12-04: from 26 November until then one model's score had
+  decided both).
 - **One thing at a time, proven small before it is made big.** A new character, family or change is
   written, tested, rendered once and studied; only then is the rest made with it.
 - **Playing comes first.** While Sky plays, the music never waits on the studio: the library is built
@@ -201,16 +203,27 @@ make this process more iterative and recursive", "focus on expanding the options
 genres", "there should be a standard process, like 10 new songs from each genre, test 10 old songs from each genre, iterate
 on those", "loop", 2026-11-23). `tools/cycle.py` picks and remembers; `docs/songwriting.md` says how.
 
+**As of 4 December 2026 the cycle is stopped** ("the music sounds really terrible, i think we need to do an overhaul on how we do
+taste and judgement, the new arrangements feel random and unmusical"). The audit that followed found that since 26 November one
+model's score had decided what came into the player, which revisions were kept and what a night wrote next, against the rule
+below ("gates, voters and pointers, never targets"), and that no score had ever been held against what Sky said of a song.
+Until taste and judgement are settled with Sky, a night chooses, admits and brings back no songs and keeps no revision. What
+holds meanwhile: Sky's ear decides what comes into the player and what is changed; a model's score is a floor for plain faults
+and a pointer; and a song is played whole, every channel from its own take. The steps below are the cycle as it ran; where a
+step let a score decide, it says what stands now.
+
 1. **Where it is thin.** `cycle.py gaps`: for each style, the kinds of place and the moments with no song, then those heard most
    often per song. A round goes to those. What Sky says while playing outranks the list.
 2. **Ten new songs in each style.** Dark and gritty (handbook 8.7), and led and strummed by other instruments than the songs
    around them. Each is written, tested, and given ONE take, which is rendered and judged (the study, the boredom meter, the
    judges that listen); the family's other takes follow only a pass. One that fails goes back to the writer with what was found,
-   twice at most; then it is left, and why is written down.
+   twice at most; then it is left, and why is written down. (2026-12-04: a pass by a judge's score is no longer what brings a
+   take, or its family's others, into the player: Sky's word is.)
 3. **Ten old songs in each style.** `cycle.py old`: tested the fewest times, then heard the most, then judged the lowest. Each
    has the same test, and is marked `pass`, or `revise` with what is wrong. A `revise` is a revision of its sheet (a part
    re-voiced, a passage varied, an effect marked), performed again at night, set beside the take before it at one loudness,
-   and kept only if the numbers and the judges agree it is better; the old take stays if they do not (`revised`).
+   and kept only on Sky's word; the take of before is kept whichever stands (`revised`). (Until 2026-12-04 a revision was kept
+   when SongEval's mean and its Memorability both rose by a tenth, and put back otherwise.)
 4. **What it taught.** A fault that comes twice becomes a change in the writer or the desk, for what is written after it, and
    a line in the handbook. A change to the code has its tests, the whole suite, a commit and a push.
 5. **The round is closed** (`cycle.py round end`) with what was made, what was tested, what was learnt and what was heard, the
@@ -229,6 +242,9 @@ And one over those, 2026-11-26 ("most of the music we heard last night sucked, t
   heard on 11-25 were heard for the first time. A new song is rested when it is staged, its two windows are judged, and it comes into the player only when `tools/gate.py` passes it against the
   same windows of older, liked songs (`docs/songwriting.md` 8.9). A night makes no more new songs than its judges can read. The morning's report begins with `tools/heard.py`: what was played the
   evening before, and how much of it was new. A new song is never read against its own round alone, and a measure of sameness is never a target: a tune is meant to come back.
+  (2026-12-04: admission by the gate each night is stopped. The gate had come to read a song whole, by SongEval alone, and what passed came back each morning; and "the liked
+  library" it held a song to was the takes a watch read between 19 and 23 November, not songs Sky had said they liked. A new song still rests when it is staged. It comes into the
+  player on Sky's word, and the gate's reading is a pointer.)
 
 The bars for a round: no kind of place or moment in any style with fewer songs than ten; no song heard more often than three
 times while another for the same place has not been heard once; and a song's neighbours in an evening not led by the same
@@ -254,7 +270,11 @@ instrument.
   the recursive loop", 2026-11-18). Open models that run on this machine, with no audio sent anywhere,
   from a study of what exists (the study's own list of what it could not verify is kept with it). None
   has been proven on long instrumental game music or on stems, and most hear only 16 kHz mono. So they
-  are gates, voters and pointers, never targets.
+  are gates, voters and pointers, never targets. (2026-12-04: that rule was not kept. From 26 November
+  one judge, SongEval, read alone, two minutes of a song of about eight, and its score decided what came
+  into the player and which revisions were kept. No score had been held against what Sky said of a song.
+  A judge's score is now a floor for plain faults and a pointer, and nothing is admitted, kept or changed
+  in the writer because of it.)
   - **Gates**:
     - Meta's Audiobox Aesthetics, production quality (CC BY 4.0, about 400 MB, a minute or so a
       track);
@@ -276,7 +296,7 @@ instrument.
     memorability, coherence, clarity of structure) and Audiobox Aesthetics, all three in
     `tools/judges.py` (`var/tools/judges`, PyTorch for the processor alone). `--watch` judges every take
     as it is made; the studies read the scores; each change to the writer is judged on its demo takes
-    before and after. Since 2026-11-18 Audiobox alone (`tools/judge.py`). It did not tell an opened rise and a turned cymbal from the take
+    before and after. (All three until 2026-11-26; SongEval alone from then.) Since 2026-11-18 Audiobox alone (`tools/judge.py`). It did not tell an opened rise and a turned cymbal from the take
     without them (CE 6.85 and 6.83): it hears production, so it gates the sound, and the boredom meter
     and the studies judge the writing.
 - **The boredom meter** (the answer to "some of the instruments get boring"): for each stem, a
@@ -297,7 +317,8 @@ instrument.
   - not be a near-copy;
   - come from the top third of its night.
 
-  It stays provisional until Sky agrees. Loves are kept outside the three-take window, and bans go
+  None of that replaces a take by itself (2026-12-04: a score is never the reason): it stays provisional
+  until Sky has heard it and agrees. Loves are kept outside the three-take window, and bans go
   at once. Renders are shared out by how likely each family is to improve, so the promising ones get
   more tries. Candidates go through a funnel: many note-level checks on sheets, a few excerpts, then a
   handful of full renders (about four full renders a family a night).
