@@ -28,7 +28,9 @@ other order, and keeps the families as they are: their keys, tempi, metres, chan
 3. ORCHESTRATION (`cast`), after the material exists: each singer is one whose range holds its theme whole; doubles are in
    unison or octaves, whole; the line under is played in the tenor; the harmony is voiced under the tune; a band's or a
    company's own instruments are chosen among, with their own ranges, and nothing is moved after it is written.
-4. The rhythm section (`drums`) is the character's groove data, laid with the form; the bass strikes with the kick.
+4. The rhythm section (`drums`) is the character's groove data, laid with the form; the bass strikes with the kick. An
+   orchestra's fights and heavy walks have the war drums, the frame drums, the cymbal's swell into a moment, the deep
+   stroke and the gong besides (`battery`): building in the rises, striking the moments, resting in the valley.
 5. Playing: each note as hard as its section's energy, shaped by its phrase; the old writer's pedals and breaths by role.
 
 Every draw is a `random.Random` of the take's own, named for what it decides (`song.stream`): the same family and take

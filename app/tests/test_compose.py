@@ -4,6 +4,7 @@ line under a tune never crosses it or rubs against it, the bass strikes with the
 the same music."""
 import collections
 import random
+import statistics
 
 import pytest
 
@@ -210,6 +211,7 @@ def test_every_planned_dark_family_writes_its_material(planned):
 # Whole takes: the form, the players, the rhythm section (what the composer writes, before the desk stacks on it)
 # ---------------------------------------------------------------------------------------------------------------------
 from freerock.studio import muse, sounds  # noqa: E402
+from freerock.studio.score import Voice  # noqa: E402
 from freerock.studio.compose import arrange  # noqa: E402
 from freerock.studio.compose.cast import reach  # noqa: E402
 from freerock.studio.orchestra import KITS, REEDS, SETS, band_of  # noqa: E402
@@ -243,7 +245,9 @@ def test_every_player_is_playable_and_every_note_in_its_range(songs):
                 if voice.drums:
                     assert voice.instrument.startswith("kit ") and voice.instrument[4:] in KITS, (fam.name, name)
                     continue
-                assert voice.instrument in sounds.SOUNDS or voice.instrument in muse.PARTS, (fam.name, name, voice.instrument)
+                # (The cymbal's swell is played from its recordings by the desk itself: sounds._swell.)
+                assert voice.instrument in sounds.SOUNDS or voice.instrument in muse.PARTS or voice.instrument == "swell", \
+                    (fam.name, name, voice.instrument)
                 inst = reach(voice.instrument, voice.instrument)
                 assert all(inst.low <= note.pitch <= inst.high for note in voice.notes), (fam.name, name)
 
@@ -435,6 +439,93 @@ def test_build_write_says_which_writer_wrote_the_sheet(sample, monkeypatch):
     monkeypatch.setenv("FREEROCK_COMPOSER", "nobody")
     with pytest.raises(ValueError):
         build.write(fam, 1)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The battery of the fights and the heavy walks (edition 2)
+# ---------------------------------------------------------------------------------------------------------------------
+from freerock.studio.compose import battery  # noqa: E402
+
+BATTERY = ("war drums", "frame drums", "boom", "swell", "gong", "tam-tam")
+
+
+@pytest.fixture(scope="module")
+def armed_songs(planned):
+    """Warcraft's fights and heavy walks: the first planned family of each fight's role and of the walks, in each metre there
+    is (the same every run), take 1 written whole."""
+    picked = {}
+    for fam in planned:
+        way = battery.armed(fam.character)
+        if way is not None:
+            picked.setdefault((fam.character.role if way == "fight" else "walk", fam.metre), fam)
+    return [(fam, arrange.Song(fam, 1)) for fam in picked.values()]
+
+
+def in_section(notes, first, last):
+    return [note for note in notes if first - EPS <= note.start < last - EPS]
+
+
+def test_the_war_drums_build_in_the_rises_strike_the_moments_and_rest_in_the_valley(armed_songs):
+    """(2026-12-09: the composer had none of the old writer's war drums, swells and gongs, and no fight of its own had been put
+    before the listener for it.) Every fight and heavy walk has the war drums, phrased with the form: up each rise they are
+    struck harder as it goes and it ends on a roll of seven strokes a second or more into what comes; the arrival's and the
+    summit's first beat has the deep stroke and every war drum's biggest under a cymbal that swells into it, and the
+    heaviest summit a gong (or the tam-tam); the valley has none of them."""
+    assert {fam.metre for fam, _ in armed_songs} == {"4/4", "6/8", "3/4"}
+    for fam, song in armed_songs:
+        drums = song.voices["drums"]
+        war = drums["war drums"].notes
+        assert war, fam.name
+        for section, first, key, chords in song.spans:
+            last = first + section.bars * song.beats
+            inside = in_section(war, first, last)
+            if section.like == "valley":
+                assert not inside and not in_section(drums.get("frame drums", Voice()).notes, first, last), fam.name
+            if section.like in ("arrival", "summit"):
+                assert any(abs(note.start - first) < EPS and note.pitch == 36 for note in inside), (fam.name, section.part)
+                assert any(abs(note.start - first) < EPS for note in drums["boom"].notes), (fam.name, section.part)
+                assert any(abs(note.start + note.length - first) < 1e-3 and note.pitch == 49 for note in drums["swell"].notes), (fam.name, section.part)
+                if section.like == "summit" and fam.character.weight >= 0.9:
+                    assert any(abs(note.start - first) < EPS for name in ("gong", "tam-tam") for note in drums.get(name, Voice()).notes), fam.name
+            if section.like in ("build", "climb"):
+                bar_s = song.beats * 60.0 / fam.bpm
+                roll = in_section(war, last - song.beats, last)
+                assert len(roll) / bar_s >= 7.0, (fam.name, section.part, len(roll))
+                early = [note.loud for note in inside if note.start < first + section.bars * song.beats / 2]
+                if early:
+                    assert statistics.mean(note.loud for note in roll) > statistics.mean(early), (fam.name, section.part)
+
+
+def test_where_the_war_drums_play_the_orchestras_low_drums_leave_them_the_low_end(armed_songs):
+    """In a bar the war drums play: no stroke of the great drum, the taiko or the kit's bass drum; the kettledrums on the bar's
+    first beat alone, a third or more under the lowest note of the tune's highest line there; and no stroke of the
+    battery's written twice (the old writer's opening had its drums written twice, the audit of 2026-12-04)."""
+    for fam, song in armed_songs:
+        boom = KITS[song.cast.kit[4:] if song.cast.kit.startswith("kit ") else song.cast.kit]["boom"]
+        for name, voice in song.voices["drums"].items():
+            for note in voice.notes:
+                if not song.crowded(note.start):
+                    continue
+                assert voice.instrument not in ("great drum", "taiko"), (fam.name, note.start)
+                if voice.drums:
+                    assert note.pitch != boom or sum(1 for each in KITS[voice.instrument[4:]].values() if each == boom) > 1, (fam.name, note.start)
+                if voice.instrument == "timpani":
+                    assert abs(note.start % song.beats) < EPS, (fam.name, note.start)
+                    span = song.tune_span(note.start, around=0.0)
+                    assert span is None or note.pitch <= span[0] - 3, (fam.name, note.start, note.pitch, span)
+            if voice.instrument in BATTERY + ("timpani",):
+                struck = [(round(note.start, 4), note.pitch) for note in voice.notes]
+                assert len(struck) == len(set(struck)), (fam.name, name)
+
+
+def test_only_the_fights_and_the_heavy_walks_have_the_battery(songs, armed_songs):
+    """A band, a light walk, a town, the night, a camp, an inn and the depths have none of it: their takes are written as they
+    were."""
+    for fam, song in songs + armed_songs:
+        has = any(voice.instrument in BATTERY and voice.notes for voice in song.voices["drums"].values())
+        assert has == (battery.armed(fam.character) is not None), fam.name
+        if not has:
+            assert song.battery is None
 
 
 def test_every_planned_dark_family_writes_a_whole_take(planned):

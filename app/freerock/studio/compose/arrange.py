@@ -20,8 +20,10 @@ The material (`song.Material`) and the cast (`cast.Cast`) come first; this lays 
 - A CLOSE plays the ground once more, softening, and brings a phrase of the motif home to the key note (or to its fifth,
   where the character leaves things open), held over the band's last stroke; then silence.
 
-The rhythm section belongs to the character (`drums`); the bass strikes where the kick does. Every voice is given its
-notes whole: a line too high or too low for its player is moved by whole octaves, as a phrase, or not played.
+The rhythm section belongs to the character (`drums`); the bass strikes where the kick does. An orchestra's fights and its
+heavy music for walking have the war drums, the frame drums and what marks a moment besides (`battery`, `Song.lay_battery`).
+Every voice is given its notes whole: a line too high or too low for its player is moved by whole octaves, as a phrase, or
+not played.
 """
 from __future__ import annotations
 
@@ -31,12 +33,15 @@ import statistics
 from ..orchestra import CHANNELS, DESKS, FIGHTS, INSTRUMENTS, REEDS, Family, Take
 from ..score import Note, Voice
 from ..theory import Chord, Key
-from . import accompany, drums as kit
+from . import accompany, battery as war, drums as kit
 from . import material
 from .cast import Cast, Player, reach
 from .song import Material, stream
 
-EDITION = 1
+# (Edition 2, 2026-12-09: the war drums and the orchestra's battery in the fights and the heavy walks, the lead guitar's
+# solo as a rock guitarist develops a tune, the rises' development of the motif, a heavy band's second riff, and a borrowed
+# band's names played by one instrument each through a take.)
+EDITION = 2
 THEMATIC = ("first", "second", "arrival", "valley", "summit")
 # How hard each role plays, over or under what the section's energy says.
 ROLE = {"tune": 0.06, "solo": 0.08, "double": -0.04, "counter": -0.1, "pad": -0.16, "figure": -0.08, "riff": 0.0, "bass": -0.02,
@@ -91,6 +96,12 @@ class Song:
         brushes = self.cast.kit == "kit swept"
         swap = (lambda name: "swept" if brushes and name == "brushes" else name)  # noqa: E731
         self.grooves = {"first": kit.groove_of(swap(names[0])), "second": kit.groove_of(swap(names[1 % len(names)]))}
+        # The war drums and the frame drums of a fight or of heavy music for walking, each on a generator of its own (none
+        # for anyone else: their songs are written as they were).
+        self.battery = war.battery(ch, self.beats, self.group, stream(fam, take, "war drums"), stream(fam, take, "frame drums"))
+        self.stages: list[tuple[float, float, str]] = []    # (where each statement of a theme begins, how long, how it is said)
+        self.ending: tuple[float, float] | None = None      # (where the last stroke falls, how hard)
+        self.struck: dict[tuple[str, float, int], Note] = {}  # (the battery's strokes by drum, moment and note: `drum`)
         self.soft_war = False
         self.voicing: list[int] = []
         self.homes: dict[tuple[str, str], int] = {}     # (the key note each line was last counted from)
@@ -99,6 +110,7 @@ class Song:
         self.bass_top = max(self.cast.bass.inst.low, 28) + 14    # (the bass lives in the lowest octave and a bit of its range)
         for index, (section, first, key, chords) in enumerate(self.spans):
             self.write(index, section, first, key, chords)
+        self.lay_battery()
         self.breathe_before_arrivals()
         self.swell()
         self.marks()
@@ -245,6 +257,7 @@ class Song:
                 stage = "rich"
             else:
                 stage = "plain"
+            self.stages.append((at, span, stage))
             # The lead.
             if sings == "rest":
                 pass
@@ -668,17 +681,132 @@ class Song:
         self.last_bass = root
 
     def strike(self, bar: kit.Bar, at: float, key: Key, chord: Chord) -> None:
-        """The drums of a bar: the kit's strokes on the kit, a drum of its own on its own note."""
+        """The drums of a bar: the kit's strokes on the kit, a drum of its own on its own note. Where the war drums play
+        (`crowded`), the orchestra's own low drums leave the low end to them and the kettledrums only mark the bar."""
+        crowded = self.crowded(at)
         for stroke in bar.strokes:
+            loud = stroke.loud
+            if crowded and stroke.sound in war.LOW:
+                continue
+            if crowded and stroke.sound == "timpani":
+                pitch = self.under_tune(kit.pitch_of("timpani", key, chord), at)
+                if stroke.at <= 1e-6 and pitch is not None:
+                    self.drum("timpani", at, 0.5, pitch, loud * 0.8)
+                continue
             note = kit.kit_note(self.cast.kit, stroke.sound)
             if note is not None:
                 voice = self.voices["drums"].setdefault("kit", Voice(drums=True, instrument=self.cast.kit))
                 self.roles[("drums", "kit")] = "drums"
-                voice.add(at + stroke.at, 0.25, note, stroke.loud)
+                voice.add(at + stroke.at, 0.25, note, loud)
             elif stroke.sound in INSTRUMENTS and (stroke.sound in self.ch.drums or stroke.sound in ("timpani", "great drum", "taiko", "church bell")):
                 player = Player("drums", stroke.sound, stroke.sound, INSTRUMENTS[stroke.sound])
                 voice = self.voice("drums", player, "", "drums")
-                voice.add(at + stroke.at, 0.5, kit.pitch_of(stroke.sound, key, chord), stroke.loud)
+                voice.add(at + stroke.at, 0.5, kit.pitch_of(stroke.sound, key, chord), loud)
+
+    def under_tune(self, pitch: int, at: float) -> int | None:
+        """A kettledrum's note where the war drums play, kept under the tune: a third or more under the lowest note of the
+        tune's highest line in the bar a beat is in, an octave down where the drums reach it, else None (not struck)."""
+        span = self.tune_span(at - (at % self.beats), around=0.0)
+        if span is None or pitch <= span[0] - 3:
+            return pitch
+        lower = pitch - 12
+        return lower if lower >= INSTRUMENTS["timpani"].low and lower <= span[0] - 3 else None
+
+    def crowded(self, at: float) -> bool:
+        """Whether the war drums play in the bar a beat is in (`battery.war_way`)."""
+        if self.battery is None:
+            return False
+        for section, first, _, _ in self.spans:
+            if first - 1e-6 <= at < first + section.bars * self.beats - 1e-6:
+                return war.war_way(self.battery.fight, section.like, int((at - first) / self.beats + 1e-6) / section.bars)[0] is not None
+        return False
+
+    def drum(self, name: str, at: float, length: float, pitch: int, loud: float) -> None:
+        """A stroke of one of the battery's drums (or a kettledrum), on a voice of its own; where that drum is already struck
+        on that note at that moment, the harder of the two stands (a stroke is never written twice)."""
+        voice = self.voice("drums", Player("drums", name, name, INSTRUMENTS[name]), "", "drums")
+        loud = min(max(loud, 0.05), 1.0)
+        mark = (name, round(at, 6), pitch)
+        had = self.struck.get(mark)
+        if had is not None:
+            had.loud = max(had.loud, loud)
+            return
+        voice.add(at, length, pitch, loud)
+        self.struck[mark] = voice.notes[-1]
+
+    def stage_at(self, at: float) -> str:
+        """How the theme is said in the statement a beat is in ("plain", "rich", "valley", "summit"; "" outside a theme)."""
+        return next((stage for first, span, stage in self.stages if first - 1e-6 <= at < first + span - 1e-6), "")
+
+    def lay_battery(self) -> None:
+        """The war drums, the frame drums and what marks a moment, laid with the form (`battery`): each bar's way by its part,
+        how far through it the bar is and how its theme is said; the last bar of each phrase a run down the drums into the
+        next downbeat where the drums go on into it; a rise's last bar (two before a summit, or where bars are short) a roll
+        through the breath into the arrival."""
+        bat = self.battery
+        if bat is None:
+            return
+        beats, fam, weight = self.beats, self.fam, self.ch.weight
+        bar_s = beats * 60.0 / fam.bpm
+        phrase = 4 * self.made.first.unit
+        for index, (section, first, key, chords) in enumerate(self.spans):
+            part, bars = section.like, section.bars
+            later = self.spans[index + 1][0] if index + 1 < len(self.spans) else None
+            onward = later is not None and war.war_way(bat.fight, later.like, 0.0)[0] is not None
+            rolled = min(2 if part == "climb" or bar_s < 2.0 else 1, bars) if part in ("build", "climb") else 0
+            # (A rise's and an opening's phrases are counted back from where they lead; a theme's from its statements.)
+            backward = part in ("open", "build", "climb")
+            for bar in range(bars):
+                at, along, level = first + bar * beats, bar / bars, self.level(section, bar)
+                stage = self.stage_at(at)
+                way, strength = war.frames_way(bat, part, along, bar, stage)
+                if way and bar < bars - rolled:
+                    for on, drum, loud in bat.frames[bar % len(bat.frames)]:
+                        if way == "all" or drum >= 50:
+                            self.drum(war.FRAMES, at + on, 0.25, drum, loud * strength * (0.6 + 0.5 * level))
+                if bar >= bars - rolled:
+                    for on, drum, loud in war.roll(beats, fam.bpm, rolled, bar - (bars - rolled), weight):
+                        self.drum(war.WAR, at + on, war.quick(fam.bpm), drum, loud)
+                    continue
+                way, strength = war.war_way(bat.fight, part, along, stage)
+                if way is None:
+                    continue
+                counted = bars - 1 - bar if backward else bar + 1
+                ends = counted % phrase == 0 and (bar + 1 < bars or onward)
+                for on, drum, loud in war.war_bar(bat, way, bar, beats, ends, part == "summit" or bar % 2 == 0):
+                    self.drum(war.WAR, at + on, 0.25, drum, loud * strength * (0.62 + 0.45 * level))
+            if part in ("arrival", "summit"):
+                self.moment(index, section, first, key, chords)
+        if self.ending is not None:
+            # The deep stroke under the last stroke of the close.
+            at, strength = self.ending
+            self.drum("boom", at, 1.0, 36, strength)
+
+    def moment(self, index: int, section, first: float, key: Key, chords: list[Chord]) -> None:
+        """What marks an arrival or the summit (`battery`): a cymbal swelling into its first beat (longer and louder before the
+        summit); the deep stroke on that beat and again, less hard, each time the theme comes round in it, with the
+        kettledrums where the character has them; at the summit of the heaviest the gong (the tam-tam in grim music, which
+        strikes a boss's arrival too), and in the very heaviest a second where the theme comes round for the last time."""
+        bat, beats, weight = self.battery, self.beats, self.ch.weight
+        summit = section.like == "summit"
+        before = self.spans[index - 1][0].bars * beats if index else 0.0
+        if before:
+            seconds = 4.0 + 3.0 * weight if summit else 2.5 + 2.0 * weight
+            length = min(min(max(seconds, 2.0), 8.0) * self.fam.bpm / 60.0, before)
+            self.drum("swell", first - length, length, 49, 0.65 + 0.35 * weight if summit else 0.5 + 0.3 * weight)
+        period = self.fam.period
+        rounds = [bar for bar in range(0, section.bars, period) if section.bars - bar >= period] or [0]
+        for bar in rounds:
+            self.drum("boom", first + bar * beats, 1.0, 36, (1.0 if summit else 0.85) if bar == 0 else (0.75 if summit else 0.65))
+        pitch = self.under_tune(kit.pitch_of("timpani", key, chords[0]), first) if "timpani" in self.ch.drums else None
+        if pitch is not None:
+            self.drum("timpani", first, 0.5, pitch, 0.9 if summit else 0.75)
+        if bat.gong == "tam-tam" and (summit or self.ch.role == "boss"):
+            self.drum("tam-tam", first, 4.0, 52, 0.85 if summit else 0.7)
+        elif bat.gong == "gong" and summit:
+            self.drum("gong", first, 2.0, 48, 0.85)
+            if bat.second_gong and len(rounds) > 1:
+                self.drum("gong", first + rounds[-1] * beats, 2.0, 48, 0.7)
 
     def crash(self, at: float, key: Key, chord: Chord, level: float, big: bool) -> None:
         groove = self.grooves["first"]
@@ -818,6 +946,7 @@ class Song:
                 # The last stroke, under the last sung note: held as long as it is, and then nothing.
                 hold = beats * (theme.unit if made else 1) * 0.92
                 strength = min(hard(max(level, 0.5)), 1.0)
+                self.ending = (at, strength)
                 if band_riff:
                     voice = self.voice("rhythm", self.cast.riff, " riff", "riff")
                     for pitch in self.power_chord(key, chord, self.cast.riff):
