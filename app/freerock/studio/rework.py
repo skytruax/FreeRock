@@ -48,7 +48,7 @@ import statistics
 from dataclasses import dataclass, field
 
 from . import build
-from .compose import arrange, material
+from .compose import accompany, arrange, material
 from .compose import song as composed
 from .orchestra import BREATH, INSTRUMENTS, Family
 from .score import Sheet
@@ -476,6 +476,14 @@ def put_right(notes: list[tuple[float, float, int]], rule) -> Mended:
 UNITS = ("motif", "answer", "sequence", "half close", "return", "high point", "drive")
 
 
+def density(notes: list[tuple[float, float, int]]) -> float:
+    """Notes to the beat over a tune's span: how busy it is."""
+    if not notes:
+        raise ValueError("a theme with no notes has no density")
+    span = max(start + length for start, length, _ in notes) - min(start for start, _, _ in notes)
+    return len(notes) / max(span, 1e-9)
+
+
 def theme_of(notes: list[tuple[float, float, int]], chords: list[Chord], scale: tuple[int, ...], metre: str, beats: float,
              unit: int, bpm: float) -> material.Theme:
     """An old tune as the composer's own `material.Theme`, so that everything the composer makes of a theme it makes of
@@ -572,6 +580,12 @@ class Rework:
                                    for whose in ("first", "second"))
         made.lower = lower
         made.under = {whose: material.counter(made.theme(whose), made.chords[whose], made.scale, fam.metre) for whose in ("first", "second")}
+        # The second theme's riff (edition 2) follows the old tunes, not the ones drawn and set aside: busier where the old
+        # second theme is the broader, an octave up where it lies over the first.
+        if made.riff:
+            busier = density(self.mended["second"].notes) < density(self.mended["first"].notes)
+            made.riffs = {"first": made.riff, "second": accompany.second_riff(composed.stream(fam, old.take, "second riff"), made.riff,
+                                                                              busier=busier, higher=not lower)}
         self.song = arrange.Song(fam, old.take, made=made)
         self.sheet = build.write(fam, old.take, written=self.song)
         self.sheet.about["writer"] = dict(self.sheet.about["writer"], rework=old.revision + 1)

@@ -14,13 +14,15 @@ from __future__ import annotations
 import importlib.util
 import json
 import sqlite3
+import statistics
 import sys
 from pathlib import Path
 
 import pytest
 
 from freerock.studio import build, orchestra, rework, sheet as sheets
-from freerock.studio.compose import arrange, material
+from freerock.studio.compose import accompany, arrange, material
+from freerock.studio.compose import song as composed
 from freerock.studio.compose.cast import reach
 from freerock.studio.score import Note, Sheet, Voice
 from freerock.studio.theory import Key
@@ -241,6 +243,21 @@ def test_everything_else_is_written_anew_around_the_tunes(reworks):
                 assert all(inst.low <= note.pitch <= inst.high for note in voice.notes), (name, part)
         olds = {(channel, part) for channel, parts in old.parts.items() for part in parts}
         assert {(channel, part) for channel, parts in new.parts.items() for part in parts} != olds, name
+
+
+def test_a_bands_second_riff_follows_the_old_tunes_not_the_ones_drawn_and_set_aside(reworks):
+    """A heavy band's second theme has a riff of its own (the composer's edition 2), and in a rework it is drawn for the old
+    tunes: busier where the old second theme is the broader, struck an octave up the neck where the old second theme lies
+    over the first."""
+    fam, old, made = reworks["band"]
+    riff = made.made.riff
+    assert riff is not None, "%s: the band's family plays no riff (the test wants one that does)" % fam.name
+    lower = made.made.lower
+    assert lower == (statistics.median(made.read["second"].pitches) < statistics.median(made.read["first"].pitches))
+    busier = rework.density(made.mended["second"].notes) < rework.density(made.mended["first"].notes)
+    wanted = accompany.second_riff(composed.stream(fam, old.take, "second riff"), riff, busier=busier, higher=not lower)
+    assert made.made.riffs == {"first": riff, "second": wanted}
+    assert made.made.riffs["second"].lift == (0 if lower else 12)
 
 
 def test_a_rework_refuses_what_is_not_an_old_song(families, monkeypatch):
