@@ -191,3 +191,287 @@ def test_chords_lie_under_their_ceiling_and_move_little(planned):
                 moves.append(sum(min(abs(note - old) for old in before) for note in notes) / len(notes))
             before = notes
     assert sum(moves) / len(moves) <= 2.0, sum(moves) / len(moves)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Whole sheets, as club's desk writes them (`club.write`) with whichever writer this run has (club.house_composer): the
+# composer by default, the old writer with FREEROCK_HOUSE_COMPOSER=old, where the tests that measure what it got wrong fail.
+# ---------------------------------------------------------------------------------------------------------------------
+from freerock.studio import club                       # noqa: E402
+
+TWINS = ("bass harsh",)                 # the twin the desk stacks on a long drop's bass from its half (club.harsher)
+
+
+def written(fam: house.Family, take: int) -> club.Heard:
+    """What the writer itself wrote, before the desk plays it (the desk ties a House lead's notes for its slides)."""
+    with house.at(fam.bpm):
+        if club.house_composer() == "compose":
+            from freerock.studio.compose import house as composer
+            return composer.write(fam, take).heard()
+        return club.listen(house.Take(fam, take))
+
+
+@pytest.fixture(scope="module")
+def sheets(sample):
+    return [(fam, club.write(fam.name, 1)) for fam in sample]
+
+
+def layout(sheet) -> list:
+    """(the section, the bar of it) for every bar of a sheet."""
+    return [(section, inside) for section in sheet.form for inside in range(section["bars"])]
+
+
+def own(name: str) -> bool:
+    """Whether a part is the writer's own (not a twin the desk stacks on the bass at a drop's half)."""
+    return not name.startswith(TWINS)
+
+
+def energy(sheet) -> list[float]:
+    """How much is going on in each bar: over every part (each drum its own), the loudest note sounding in it."""
+    bars = layout(sheet)
+    out = [0.0] * len(bars)
+    for channel, parts in sheet.parts.items():
+        for name, part in parts.items():
+            if not own(name):
+                continue
+            loudest: dict[int, float] = {}
+            for note in part.notes:
+                first = int(note.start // 4.0)
+                last = first if channel == "drums" else int((note.start + max(note.length, 0.01) - 1e-6) // 4.0)
+                for bar in range(first, min(last, len(bars) - 1) + 1):
+                    loudest[bar] = max(loudest.get(bar, 0.0), note.loud)
+            for bar, loud in loudest.items():
+                out[bar] += loud
+    return out
+
+
+def test_the_writer_is_chosen_and_says_so(monkeypatch):
+    """The composer writes House unless FREEROCK_HOUSE_COMPOSER says the old writer; a sheet says which wrote it."""
+    assert club.HOUSE_COMPOSER == "compose"
+    monkeypatch.setenv("FREEROCK_HOUSE_COMPOSER", "old")
+    assert club.write("haunted-04", 1).about["writer"] == {"name": "old", "edition": 0}
+    monkeypatch.delenv("FREEROCK_HOUSE_COMPOSER")
+    sheet = club.write("haunted-04", 1)
+    assert sheet.about["writer"]["name"] == "compose" and sheet.about["writer"]["edition"] >= 1
+    assert "studio.compose.house" in sheet.history[-1]["why"]
+    monkeypatch.setenv("FREEROCK_HOUSE_COMPOSER", "neither")
+    with pytest.raises(ValueError):
+        club.write("haunted-04", 1)
+
+
+def test_the_hooks_strong_notes_are_on_their_chords_in_every_part_of_the_story(sample):
+    """As the writer wrote it, in every part of the story of every take of the sample that has eight strong notes of lead
+    or more, at least 95 in 100 of the lead's notes on a beat or longer than an eighth are notes of the chord of their bar."""
+    for fam in sample:
+        loop = material.Loop(fam)
+        steps = {loop.pitch(step) % 12: step % 7 for step in range(7)}
+        heard = written(fam, 1)
+        sections = []
+        first = 0
+        for story, count in fam.story:
+            sections.append((story, first, count))
+            first += count
+        beat = 60.0 / fam.bpm
+        tally: dict[tuple[str, int], list[int]] = {}
+        for (channel, _, _), notes in heard.notes.items():
+            if channel != "lead":
+                continue
+            for at, length, pitch, *_ in notes:
+                sixteenth = int(round(at / beat * 4.0))
+                bar = sixteenth // BAR
+                story, start, _ = next(each for each in sections if each[1] <= bar < each[1] + each[2])
+                if sixteenth % 4 and length / beat * 4.0 <= 2.05:
+                    continue
+                on = int(round(pitch)) % 12 in steps and loop.on(loop.chord(bar - start), steps[int(round(pitch)) % 12])
+                row = tally.setdefault((story, start), [0, 0])
+                row[0] += on
+                row[1] += 1
+        for (story, start), (on, count) in tally.items():
+            if count >= 8:
+                assert on >= 0.95 * count, "%s: its %s at bar %d has %d of %d strong notes on their chords" % (fam.name, story, start + 1, on, count)
+
+
+def test_the_bass_never_strikes_with_the_kick_down_low(sheets):
+    """The bass leaves the kick room: no note of it under G3 begins where the kick strikes (the old writer's driving and
+    syncopated basses struck the beat with a four on the floor, and its rolling one struck between the strokes of
+    another kick than the four)."""
+    struck = 0
+    for fam, sheet in sheets:
+        kicks = {int(round(note.start * 8.0)) for name, part in sheet.parts["drums"].items() if name in club.KICKS for note in part.notes}
+        for name, part in sheet.parts["bass"].items():
+            struck += sum(1 for note in part.notes if note.pitch < 55 and int(round(note.start * 8.0)) in kicks)
+    assert struck == 0, struck
+
+
+def test_no_layer_plays_the_same_bar_more_than_sixteen_bars_running(sheets):
+    """Every part of every sheet (each drum its own) changes something at least every sixteen bars: its strokes on the
+    32nd grid and their pitches. (The old writer's clap and snare stood 36 to 60 bars the same.)"""
+    for fam, sheet in sheets:
+        bars = len(layout(sheet))
+        for channel, parts in sheet.parts.items():
+            for name, part in parts.items():
+                if not own(name):
+                    continue
+                content: dict[int, set] = {}
+                for note in part.notes:
+                    at = int(round(note.start * 8.0))
+                    content.setdefault(at // 32, set()).add((at % 32, note.pitch if channel != "drums" else 0))
+                run, before, longest = 0, None, 0
+                for bar in range(bars):
+                    here = frozenset(content.get(bar, ()))
+                    run = run + 1 if here and here == before else (1 if here else 0)
+                    before = here
+                    longest = max(longest, run)
+                assert longest <= 16, "%s: its %s %s plays one bar %d bars running" % (fam.name, channel, name, longest)
+
+
+def test_a_breakdown_has_no_kick_and_space(sheets):
+    """The second theme of a song that is not a fight is the breakdown: no kick, the pad and the hook (or its
+    development) in it, three parts with a pitch at the most in its first eight bars, and no bass in its first half."""
+    seen = 0
+    for fam, sheet in sheets:
+        for section in sheet.form:
+            if not section.get("breakdown"):
+                continue
+            seen += 1
+            a, b = section["first"] * 4.0, (section["first"] + section["bars"]) * 4.0
+            first8, half = a + min(8, section["bars"]) * 4.0, a + section["bars"] * 2.0
+            kicks = [note for name, part in sheet.parts["drums"].items() if name in club.KICKS for note in part.notes if a - 0.05 <= note.start < b - 0.05]
+            assert not kicks, fam.name
+            sounding = {(channel, name) for channel in ("lead", "rhythm", "texture", "bass") for name, part in sheet.parts.get(channel, {}).items()
+                        if own(name) and any(a - 0.05 <= note.start < first8 - 0.05 for note in part.notes)}
+            assert {channel for channel, _ in sounding} >= {"lead", "texture"} and len(sounding) <= 3, (fam.name, sounding)
+            assert not any(a - 0.05 <= note.start < half - 0.05 for part in sheet.parts["bass"].values() for note in part.notes), fam.name
+    assert seen >= 10
+
+
+def test_the_last_drop_has_every_layer(sheets):
+    """The last drop has the kick (where the family has one), the backbeat, the hats, the bass, the chords, the pad and
+    the hook in its big voice."""
+    for fam, sheet in sheets:
+        last = [section for section in sheet.form if section["story"] == "moment"][-1]
+        a, b = last["first"] * 4.0, (last["first"] + last["bars"]) * 4.0
+        drums = {name for name, part in sheet.parts["drums"].items() if any(a <= note.start < b for note in part.notes)}
+        if house.KICKS[fam.groove]:
+            assert drums & set(club.KICKS), fam.name
+        assert drums & {"clap", "snare", "snare2", "rim", "snap"} and drums & {"hat", "open"}, (fam.name, drums)
+        for channel in ("bass", "rhythm", "texture", "lead"):
+            assert any(own(name) and any(a <= note.start < b for note in part.notes) for name, part in sheet.parts.get(channel, {}).items()), (fam.name, channel)
+
+
+def test_the_arc_rises_to_one_moment(sheets):
+    """One curve: the eight bars with the most going on are in the last drop; the last drop has more going on than the
+    first; the first theme less than the first drop; a breakdown little against the last drop."""
+    for fam, sheet in sheets:
+        level = energy(sheet)
+        windows = [(sum(level[k:k + 8]), k) for k in range(len(level) - 7)]
+        _, at = max(windows)
+        last = [section for section in sheet.form if section["story"] == "moment"][-1]
+        assert last["first"] <= at + 4 < last["first"] + last["bars"], (fam.name, at)
+        mean = lambda section: sum(level[section["first"]:section["first"] + section["bars"]]) / section["bars"]      # noqa: E731
+        drops = [section for section in sheet.form if section["story"] == "moment"]
+        if len(drops) > 1:
+            assert mean(drops[-1]) >= 1.02 * mean(drops[0]), (fam.name, mean(drops[-1]), mean(drops[0]))
+        theme = next(section for section in sheet.form if section["story"] == "theme")
+        assert mean(theme) < mean(drops[0]), fam.name
+        for section in sheet.form:
+            if section.get("breakdown"):
+                assert mean(section) < 0.6 * mean(drops[-1]), fam.name
+
+
+def test_the_harmony_lies_under_the_hook(sheets):
+    """The pad and the chords never sound over the hook: no note of theirs is higher than a note of the hook's soft or big
+    voice sounding at the same time (the second synth doubles the hook an octave away: it is not what they lie under; and a
+    tune sung in the bass's register, under E3, has the chords over it). (The old writer voiced its pads from C3 to A4 and
+    its chords from G3 to E5 whatever the tune did.)"""
+    import bisect
+    over = checked = 0
+    for fam, sheet in sheets:
+        heard = written(fam, 1)
+        roles = club.parts_of_the_lead(heard, _sections(fam), outside=bool(fam.hook))
+        hook = sorted((note for (channel, table, sound), notes in heard.notes.items() if channel == "lead" and roles.get((table, sound)) != "late"
+                       for note in notes), key=lambda note: note[0])
+        starts = [note[0] for note in hook]
+        for (channel, _, _), notes in heard.notes.items():
+            if channel not in ("texture", "rhythm"):
+                continue
+            for at, length, pitch, *_ in notes:
+                end = at + length
+                index = bisect.bisect_left(starts, end)
+                near = [each for each in hook[max(0, index - 64):index] if each[0] < end - 0.02 and each[0] + each[1] > at + 0.02 and each[2] >= 52]
+                if near:
+                    checked += 1
+                    over += pitch > min(each[2] for each in near)
+    assert checked > 1000 and over == 0, (over, checked)
+
+
+def test_the_same_take_is_the_same_sheet_and_two_takes_differ(sample):
+    def drop(sheet):
+        first = [section for section in sheet.form if section["story"] == "moment"][0]
+        a, b = first["first"] * 4.0, (first["first"] + 8) * 4.0
+        return sorted((round(note.start - a, 3), note.pitch) for part in sheet.parts["lead"].values() for note in part.notes if a <= note.start < b)
+    for fam in sample[::4]:
+        once, again = club.write(fam.name, 1), club.write(fam.name, 1)
+        assert once.form == again.form and once.about == again.about and once.airs == again.airs, fam.name
+        assert {channel: {name: [(n.start, n.length, n.pitch, n.loud) for n in part.notes] for name, part in parts.items()} for channel, parts in once.parts.items()} == \
+            {channel: {name: [(n.start, n.length, n.pitch, n.loud) for n in part.notes] for name, part in parts.items()} for channel, parts in again.parts.items()}, fam.name
+        other = club.write(fam.name, 2)
+        assert drop(other) != drop(once), fam.name
+
+
+def test_nothing_is_folded_or_swapped_after_it_is_written(sheets):
+    """Every line is in its player's reach as written: the desk's folding (`club.reached`) leaves every note where it is,
+    and a dub chord already has its third (`club.with_thirds` changes nothing)."""
+    for fam, sheet in sheets:
+        heard = written(fam, 1)
+        roles = club.parts_of_the_lead(heard, [(story, first, count) for story, first, count in _sections(fam)], outside=bool(fam.hook))
+        act = sheet.about["sounds"]
+        for (channel, table, sound), notes in heard.notes.items():
+            role = roles.get((table, sound), "") if channel == "lead" else ""
+            instrument = club.played(table, sound, act, fam.seed * 7 + 1, role)
+            moved = [pitch for _, _, pitch, *_ in notes if club.reached(instrument, int(round(pitch))) != int(round(pitch))]
+            assert not moved, (fam.name, channel, sound, instrument, moved[:5])
+        scale = {material.Loop(fam).pitch(step) % 12 for step in range(7)}
+        for (channel, table, sound), notes in heard.notes.items():
+            if club.played(table, sound, act, fam.seed * 7 + 1) in club.THIRDS:
+                from freerock.studio.score import Note
+                beat = 60.0 / fam.bpm
+                laid = [Note(at / beat, length / beat, int(round(pitch)), loud) for at, length, pitch, loud, *_ in notes]
+                assert [note.pitch for note in club.with_thirds([Note(n.start, n.length, n.pitch, n.loud) for n in laid], scale)] == [note.pitch for note in laid], fam.name
+
+
+def _sections(fam: house.Family) -> list[tuple[str, int, int]]:
+    out, first = [], 0
+    for story, count in fam.story:
+        out.append((story, first, count))
+        first += count
+    return out
+
+
+def test_a_calm_song_stays_calm(planned):
+    """An inn's, a camp's or a night's song has no roll into its moment, no second synth over its tune, no ride, and its
+    pad begins it and is the last to leave."""
+    calm = [fam for fam in planned if fam.role in house.CALM_ROLES][::5]
+    assert len(calm) >= 10
+    for fam in calm:
+        sheet = club.write(fam.name, 1)
+        roles = club.parts_of_the_lead(club.heard_from(sheet), _sections(fam), outside=bool(fam.hook))
+        assert "late" not in roles.values(), fam.name
+        assert "ride" not in sheet.parts["drums"] or "ride" in house.PALETTES[fam.palette]["perc"], fam.name
+        for section in sheet.form:
+            if section["story"] == "rise":
+                a, b = section["first"] * 4.0, (section["first"] + section["bars"]) * 4.0
+                rolled = [note for name in ("snare", "clap", "crack") if name in sheet.parts["drums"] for note in sheet.parts["drums"][name].notes if a <= note.start < b]
+                assert not rolled, fam.name
+        pad = [note for part in sheet.parts["texture"].values() for note in part.notes]
+        firsts = {channel: min((note.start for part in parts.values() for note in part.notes), default=1e9) for channel, parts in sheet.parts.items()}
+        assert min(note.start for note in pad) == min(firsts.values()), fam.name
+
+
+def test_every_planned_dark_family_is_written(planned):
+    """Every planned dark House family's first take (236), and the second and third of every fifth, written whole without
+    a fault (about forty seconds)."""
+    for index, fam in enumerate(planned):
+        for take in ((1, 2, 3) if index % 5 == 0 else (1,)):
+            sheet = club.write(fam.name, take)
+            assert sheet.parts["lead"] and sheet.parts["bass"] and sheet.parts["drums"], (fam.name, take)

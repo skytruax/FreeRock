@@ -42,6 +42,12 @@ a sheet says which wrote it (`about["writer"]`).
 """
 from __future__ import annotations
 
-from .material import Hook, write_hook
+from .arrange import EDITION, NAME, Song
 
-__all__ = ["Hook", "write_hook"]
+
+def write(fam, take: int) -> Song:
+    """A take of a House family, written by this composer (the object club's desk reads its notes from)."""
+    return Song(fam, take)
+
+
+__all__ = ["EDITION", "NAME", "Song", "write"]

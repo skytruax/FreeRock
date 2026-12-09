@@ -30,6 +30,7 @@ from __future__ import annotations
 import bisect
 import json
 import math
+import os
 import sys
 import time
 from collections import defaultdict
@@ -945,6 +946,23 @@ def story_at(sections: list[tuple[str, int, int]], beat: float) -> str:
     return sections[-1][0]
 
 
+# Which writer writes a House take's first draft (2026-12-09: "sounds better house still sucks", of House as November wrote it):
+# "compose", House's composer written afresh that day (studio.compose.house: the material first, then the arc, then the
+# playing), or "old", the writer before it (house.Take), kept so that the two can be put side by side. FREEROCK_HOUSE_COMPOSER
+# in the environment chooses the other for a run. A sheet says which wrote it and which edition (`about["writer"]`); a sheet
+# already written is never written again by this.
+HOUSE_COMPOSER = "compose"
+HOUSE_COMPOSERS = ("compose", "old")
+
+
+def house_composer() -> str:
+    """The writer this run writes House with (HOUSE_COMPOSER, or FREEROCK_HOUSE_COMPOSER where it is set)."""
+    chosen = os.environ.get("FREEROCK_HOUSE_COMPOSER", HOUSE_COMPOSER)
+    if chosen not in HOUSE_COMPOSERS:
+        raise ValueError("FREEROCK_HOUSE_COMPOSER is %r; the writers are %s" % (chosen, ", ".join(HOUSE_COMPOSERS)))
+    return chosen
+
+
 def write(name: str, take: int) -> Sheet:
     """A House take's music sheet, its first draft, at its family's tempo (house.at)."""
     with house.at(house.family(name).bpm):
@@ -952,12 +970,22 @@ def write(name: str, take: int) -> Sheet:
 
 
 def _write(name: str, take: int) -> Sheet:
-    """A House take's music sheet, its first draft: what the writer (studio.house) asks to be played, taken down as it
-    writes (`listen`), every part with its effect marks. Each part's low-pass follows its notes' brightness as the
-    track opens and closes (`cutoff`), and its high-pass where the form takes the bottom away (`thinning`)."""
-    track = house.Take(house.family(name), take)
-    fam = track.family
-    heard = listen(track)
+    """A House take's music sheet, its first draft: what the writer asks to be played (`house_composer`: the composer,
+    studio.compose.house, which hands its notes over as they are written; or the old writer, studio.house, taken down as it
+    writes, `listen`), every part with its effect marks. Each part's low-pass follows its notes' brightness as the track
+    opens and closes (`cutoff`), and its high-pass where the form takes the bottom away (`thinning`)."""
+    fam = house.family(name)
+    if house_composer() == "compose":
+        from .compose import house as composer
+        track = composer.write(fam, take)
+        heard = track.heard()
+        writer = {"name": composer.NAME, "edition": composer.EDITION}
+        who = "the studio's composer (studio.compose.house, edition %d)" % composer.EDITION
+    else:
+        track = house.Take(fam, take)
+        heard = listen(track)
+        writer = {"name": "old", "edition": 0}
+        who = "the studio's house writer"
     calm = fam.role in house.CALM_ROLES
     act = act_of(fam, take)
     form = [dict({"story": story, "first": first, "bars": count}, **({"breakdown": True} if track.broken(story, first) else {}))
@@ -980,7 +1008,7 @@ def _write(name: str, take: int) -> Sheet:
         elif cut and role == "late":
             part.notes = with_the_first(part.notes, dealt, form)
         if channel == "lead" and MAIN_LEADS.get(instrument, instrument) in sounds.HOUSE_LEADS:
-            accented(part.notes, form, hammered=track.scene is not None)
+            accented(part.notes, form, hammered=track.hammered)
         if instrument in THIRDS:
             part.notes = with_thirds(part.notes, {track.changes.pitch(degree) % 12 for degree in range(7)})
         lane: list[tuple[float, float]] = []
@@ -1016,7 +1044,7 @@ def _write(name: str, take: int) -> Sheet:
             other = Voice(instrument=voice, notes=[Note(note.start, note.length, reached(voice, note.pitch), note.loud) for note in mine],
                           effects={kind: list(points) for kind, points in part.effects.items() if kind != "echo"}, settings=dict(part.settings))
             if voice in sounds.HOUSE_LEADS:
-                accented(other.notes, form, hammered=track.scene is not None)
+                accented(other.notes, form, hammered=track.hammered)
             parts[channel]["%s %s%s" % (table, sound, suffix)] = other
     if not calm:
         harsher(parts, form)
@@ -1025,10 +1053,10 @@ def _write(name: str, take: int) -> Sheet:
         parts["drums"].setdefault(drum, Voice(drums=True, instrument="house kit " + machine)).notes.append(Note(at / BEAT, 0.25, 36, level))
     meta = track.meta()
     about = {"meta": meta, "frames": track.frames, "kick": bool(track.kick), "role": fam.role, "calm": calm, "seed": track.seed,
-             "machine": machine, "hard": fam.hard, "sounds": act}
+             "machine": machine, "hard": fam.hard, "sounds": act, "writer": writer}
     sheet = Sheet(style="house", family=name, take=take, title=meta["title"], tempo=float(house.BPM), beats=4.0, form=form, parts=parts,
                   about=about, airs=[asdict(air) for air in heard.airs])
-    sheet.revised("the first draft", "written by the studio's house writer (%s, %s)" % (fam.palette, fam.groove), by="the writer")
+    sheet.revised("the first draft", "written by %s (%s, %s)" % (who, fam.palette, fam.groove), by="the writer")
     return sheet
 
 

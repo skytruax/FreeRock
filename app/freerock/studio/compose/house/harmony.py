@@ -7,10 +7,9 @@ notes, or rests. The chords move as little as they can from one to the next (`vo
 THE PAD holds each chord of the loop for as long as the loop holds it, three or four notes in close position (a hard
 song's: the root, its fifth and its octave, a drone), in the middle of a keyboard (C3 up; a hard song's from A2).
 
-THE STABS strike the chord on a figure of their own, off the beat (`STABS`), and never where the hook begins a note: the
-figure is the one, of a few drawn for the take, that the hook's strokes fall on least, and a stroke the hook takes is left
-to the hook. A hard song's stabs are a root and its fifth with no third, low, except where the instrument is a dub chord's,
-which has its third (`club.THIRDS`).
+THE STABS strike the chord on a figure of their own, off the beat (`STABS`): of a few drawn for the take, the one that
+shares fewest strokes with the bass's figure (two parts on one rhythm), then with the hook's. A hard song's stabs are a
+root and its fifth with no third, low, except where the instrument is a dub chord's, which has its third (`club.THIRDS`).
 
 THE ARPEGGIO is the chord's notes, up, down, up and down, or round a pedal, in sixteenths (or eighths), from a fifth or so
 under the hook's middle. It answers the hook: it plays its figure where the hook rests and is quiet under it, never strikes
@@ -33,7 +32,7 @@ STABS = (
     ((6, 2), (14, 2)),
     ((2, 1), (7, 2), (10, 1), (15, 1)),
 )
-ARPS = ("up", "down", "updown", "pedal", "skip")
+ARPS = ("up", "down", "updown", "pedal")
 
 
 def tones_of(loop: Loop, chord: tuple[int, str], spread: str, third: bool = False) -> list[int]:
@@ -42,6 +41,10 @@ def tones_of(loop: Loop, chord: tuple[int, str], spread: str, third: bool = Fals
     root = loop.changes.pitch(chord[0], 0) % 12
     if spread == "open":
         steps = (0, 4) + ((2,) if third else ())
+    elif third:
+        # A dub chord is its triad: the desk finds a chord's root by the fifth over it, and the fifth inside a minor ninth
+        # (C and G in F minor nine) would be taken for the root and the chord "given" a third it has (club.with_thirds).
+        steps = tuple(step for step in house.COLOURS[chord[1]] if step in (0, 1, 2, 3, 4))
     else:
         steps = house.COLOURS[chord[1]]
     out = [root]
@@ -55,10 +58,14 @@ def tones_of(loop: Loop, chord: tuple[int, str], spread: str, third: bool = Fals
 def voicing(loop: Loop, chord: tuple[int, str], low: int, cap: int, before: list[int] | None, size: int, spread: str = "close",
             third: bool = False) -> list[int]:
     """A chord's notes between `low` and `cap` (MIDI, both in), `size` of them (fewer where the room is short, none where it
-    has no room for two), laid out to move as little as can be from the chord before. Close: each note the chord's next
-    over the one under it, the bottom note doubled at the octave where the chord has fewer notes than `size`. Open: the
-    root at the bottom, its fifth and its octave over it."""
+    has no room for two), laid out to move as little as can be from the chord before, and keeping the chord's third where
+    it has fewer notes than the chord (`third`: always, as two notes if it must). Close: each note the chord's next over the
+    one under it, the bottom note doubled at the octave where the chord has fewer notes than `size`. Open: the root at the
+    bottom, its fifth and its octave over it (and its third, where `third`)."""
     pcs = tones_of(loop, chord, spread, third)
+    # The chord's third (or what stands for it), which a voicing of fewer notes than the chord has keeps: F, A flat and B
+    # flat are not B flat minor seventh.
+    third_pc = loop.changes.pitch(chord[0] + house.COLOURS[chord[1]][1], 0) % 12 if spread != "open" or third else None
     best, least = [], 1e9
     for count in range(size, 1, -1):
         for bottom in range(low, min(low + 12, cap + 1)):
@@ -78,6 +85,11 @@ def voicing(loop: Loop, chord: tuple[int, str], low: int, cap: int, before: list
                 cost = sum(min(abs(note - old) for old in before) for note in notes) / len(notes) + 0.3 * abs(notes[-1] - before[-1])
             else:
                 cost = abs(sum(notes) / len(notes) - (low + min(cap, low + 19)) / 2.0)
+            missing = third_pc is not None and third_pc not in {note % 12 for note in notes}
+            if missing and third:
+                continue                                          # (a dub chord keeps its third, as two notes if it must)
+            if missing and count >= 3:
+                cost += 12.0
             if cost < least:
                 best, least = notes, cost
         if best:
@@ -92,11 +104,16 @@ def ceiling(hook: list, start: int, end: int, default: int) -> int:
     return min(under) - 1 if under else default
 
 
-def stab_figure(rng: random.Random, onsets: set[int]) -> tuple:
-    """The stabs' bar: of three figures drawn, the one whose strokes the hook's own (`onsets`, sixteenths of a bar where
-    the hook begins notes, over its phrase) fall on least."""
-    drawn = rng.sample(STABS, 3)
-    return min(drawn, key=lambda figure: (sum(1 for at, _ in figure if at in onsets), drawn.index(figure)))
+def stab_figure(rng: random.Random, onsets: set[int], bass: set[int]) -> tuple:
+    """The stabs' bar: of four figures drawn, the one whose strokes fall least on the bass's (`bass`, sixteenths of its
+    figure: two parts on one rhythm), then least on the hook's own (`onsets`, sixteenths of a bar where the hook begins
+    notes over its phrase)."""
+    drawn = rng.sample(STABS, 4)
+
+    def cost(figure: tuple) -> tuple:
+        mine = {at for at, _ in figure}
+        return (len(mine & bass) / len(mine | bass), sum(1 for at in mine if at in onsets), drawn.index(figure))
+    return min(drawn, key=cost)
 
 
 def arp_notes(loop: Loop, chord: tuple[int, str], base: int, way: str, every: int, turn: int, top: int) -> list[tuple[int, int, int]]:

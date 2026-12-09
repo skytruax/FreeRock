@@ -2273,33 +2273,13 @@ class Take:
         return (pad + self.pumped(effects, 0.3)).astype(np.float32)
 
     # --- the whole track ---------------------------------------------------------------------
+    @property
+    def hammered(self) -> bool:
+        """Whether the desk plays the lead's strokes nearly even (club.HAMMERED): a hard song's riff."""
+        return self.scene is not None
+
     def meta(self) -> dict[str, Any]:
-        fam = self.family
-        groove = {"drums": 0.6, "bass": 0.5} if not fam.hard else {"drums": 0.9, "bass": 0.85}
-        if fam.role in ("ember", "camp"):
-            groove = {"drums": 0.5, "bass": 0.4}
-        # (The open, the rise and the close had no floor: standing still, the director takes the drums and the bass out,
-        # and there that left the synths all but alone, a pad or a lead whining on its own: "sometimes when one synth
-        # stays in when youre sitting its whiny and annoying mix better", 2026-11-17. The bass stays under them
-        # everywhere, and a little of the drums.)
-        edges = {"drums": round(groove["drums"] * 0.6, 2), "bass": round(groove["bass"] * 0.8, 2)}
-        floor = {story: groove if story in ("theme", "moment") else edges for story in forever.STORY}
-        if fam.hard:
-            floor = {story: groove for story in forever.STORY}
-        return {
-            "style": "house", "family": fam.name, "take": self.take, "title": "%s %s" % (fam.title, NUMERALS[self.take]),
-            "tempo": BPM, "beats": 4, "bar_frames": BAR_FRAMES, "tonic": fam.key, "moods": list(fam.moods), "role": fam.role,
-            "serves": list(fam.serves), "light": fam.light, "settings": list(ground(fam)),
-            "sections": [{"story": story, "bars": count} for story, _, count in self.sections],
-            "floor": floor, "follow": {"rhythm": ["lead"]}, "post_s": POST_S,
-            # How far under a track's usual level this one is meant to play: music for an inn or
-            # for the night should not be as loud at its fullest as a drop. (The studio's import
-            # does not read this yet; it is here for when it does.)
-            "level_db": {"ember": -4.0, "camp": -3.0, "night": -2.0}.get(fam.role, 0.0),
-            "credit": "Written and played by FreeRock's studio (studio.house): its own synthesiser, and drum-machine recordings "
-                      "released into the public domain (MckAudio's TR-8 set, CC0).",
-            "seed": self.seed,
-        }
+        return meta_of(self.family, self.take, self.sections, self.seed)
 
     def render(self) -> dict[str, np.ndarray]:
         """Every channel of the track, balanced against each other, the whole kept under full scale."""
@@ -2333,6 +2313,35 @@ class Take:
             for channel in parts:
                 parts[channel] = (parts[channel] * (0.97 / peak)).astype(np.float32)
         return parts
+
+
+def meta_of(fam: Family, take: int, sections: list[tuple[str, int, int]], seed: int) -> dict[str, Any]:
+    """What a take is, for the player and the bucket (track.json): its family, story and floor, as either writer has it."""
+    groove = {"drums": 0.6, "bass": 0.5} if not fam.hard else {"drums": 0.9, "bass": 0.85}
+    if fam.role in ("ember", "camp"):
+        groove = {"drums": 0.5, "bass": 0.4}
+    # (The open, the rise and the close had no floor: standing still, the director takes the drums and the bass out,
+    # and there that left the synths all but alone, a pad or a lead whining on its own: "sometimes when one synth
+    # stays in when youre sitting its whiny and annoying mix better", 2026-11-17. The bass stays under them
+    # everywhere, and a little of the drums.)
+    edges = {"drums": round(groove["drums"] * 0.6, 2), "bass": round(groove["bass"] * 0.8, 2)}
+    floor = {story: groove if story in ("theme", "moment") else edges for story in forever.STORY}
+    if fam.hard:
+        floor = {story: groove for story in forever.STORY}
+    return {
+        "style": "house", "family": fam.name, "take": take, "title": "%s %s" % (fam.title, NUMERALS[take]),
+        "tempo": BPM, "beats": 4, "bar_frames": BAR_FRAMES, "tonic": fam.key, "moods": list(fam.moods), "role": fam.role,
+        "serves": list(fam.serves), "light": fam.light, "settings": list(ground(fam)),
+        "sections": [{"story": story, "bars": count} for story, _, count in sections],
+        "floor": floor, "follow": {"rhythm": ["lead"]}, "post_s": POST_S,
+        # How far under a track's usual level this one is meant to play: music for an inn or
+        # for the night should not be as loud at its fullest as a drop. (The studio's import
+        # does not read this yet; it is here for when it does.)
+        "level_db": {"ember": -4.0, "camp": -3.0, "night": -2.0}.get(fam.role, 0.0),
+        "credit": "Written and played by FreeRock's studio (studio.house): its own synthesiser, and drum-machine recordings "
+                  "released into the public domain (MckAudio's TR-8 set, CC0).",
+        "seed": seed,
+    }
 
 
 def master(parts: dict[str, np.ndarray], first: int, last: int) -> dict[str, np.ndarray]:

@@ -442,11 +442,11 @@ def kind_of(fam: house.Family, palette: dict, rng: random.Random) -> str:
 
 
 def centre_of(fam: house.Family, palette: dict, loop: Loop, kind: str) -> int:
-    """The step a hook's middle lies near: A4 for a song's tune (the warm middle, with room under it for the chords), A3
-    for a hard song's riff (low, its chords a root and a fifth under it), D4 for an after-hours song's tune (sung low, but
-    with the room under it that its open chords need)."""
+    """The step a hook's middle lies near: A4 for a song's tune (the warm middle, with room under it for the chords), D4
+    for a hard song's riff and an after-hours song's tune (low, under E4, with room under it for its open chords over the
+    bass: a sixteenth-note line lower than that leaves its stabs nowhere to be)."""
     if palette.get("low"):
-        return loop.nearest(62.0 if fam.role in house.CALM_ROLES else 57.5)
+        return loop.nearest(62.0)
     return loop.nearest(69.0)
 
 
@@ -737,7 +737,7 @@ def _hard(rng: random.Random, loop: Loop, centre: int, way: str, unlike: tuple) 
     for lift in (3, 2, 4):
         moved = [note if note[0] < BAR else (note[0], note[1], note[2] + lift, note[3]) for note in said]
         fixed = mend(moved, develop_chords, loop)
-        if fixed is not None and not faults(fixed, develop_chords, loop, span=manner.span + 3, repeats=manner.repeats + 1):
+        if fixed is not None and not faults(fixed, develop_chords, loop, span=manner.span + 2, repeats=manner.repeats + 1):
             hook.development = fixed
             break
     else:
