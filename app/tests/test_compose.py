@@ -239,6 +239,25 @@ def test_a_rise_develops_the_motif_and_climbs_to_its_arrival(written):
     assert came >= 0.55 * tried, (came, tried)
 
 
+def test_a_heavy_bands_second_theme_has_a_riff_of_its_own(written):
+    """(2026-12-09: a band's second theme had its first theme's riff, played plain, so the band's two themes differed in
+    their tunes alone.) The second theme's riff is the first's material (HITS and LICKS) but not its strokes on the beat
+    (what the band plays under a theme); busier than the first under a broad second theme where another of HITS is, and
+    an octave up the neck where the second theme lies over the first."""
+    riffs = 0
+    for fam, made in written:
+        if made.riff is None:
+            assert made.riffs["second"] is None, fam.name
+            continue
+        riffs += 1
+        first, second = made.riffs["first"], made.riffs["second"]
+        assert first is made.riff, fam.name
+        assert second.beat_strokes() != first.beat_strokes(), fam.name
+        assert second.lift == (0 if made.lower else 12), fam.name
+        assert first.lift == 0, fam.name
+    assert riffs > 0
+
+
 def test_every_planned_dark_family_writes_its_material(planned):
     """A fifth of them, every fifth in the plan's order (the whole pass is some four minutes on one core)."""
     for fam in planned[::5]:
@@ -683,6 +702,32 @@ def test_the_twin_harmonises_the_solo_in_thirds_or_sixths_under_it(band_songs):
                         chord = chords[int((note.start - at) / song.beats + EPS)]
                         assert note.pitch % 12 in rock.classes(key, chord), (fam.name, note.start)
     assert twins > 0
+
+
+def test_under_its_two_themes_a_heavy_band_plays_two_riffs(band_songs):
+    """In the whole take, where the riff guitar plays under both themes, it strikes another rhythm under the second theme
+    (where in the bar its chords fall, bar by bar), or another register."""
+    checked = 0
+    for fam, song in band_songs:
+        riff = next((song.voices[channel][name] for (channel, name), role in song.roles.items() if role == "riff"), None)
+        if riff is None or song.made.riff is None:
+            continue
+        heard = {}
+        for whose in ("first", "second"):
+            bars, lows = collections.defaultdict(set), []
+            for section, first, key, chords in song.spans:
+                if section.whose != whose or section.like not in ("first", "second", "arrival", "summit"):
+                    continue
+                for note in riff.notes:
+                    if first - EPS <= note.start < first + section.bars * song.beats - EPS:
+                        bars[(first, int((note.start - first) / song.beats + EPS))].add(round((note.start - first) % song.beats, 3))
+                        lows.append(note.pitch)
+            heard[whose] = (collections.Counter(frozenset(each) for each in bars.values()), statistics.median(lows) if lows else None)
+        if heard["first"][1] is None or heard["second"][1] is None:
+            continue
+        checked += 1
+        assert heard["first"][0] != heard["second"][0] or abs(heard["first"][1] - heard["second"][1]) >= 5, fam.name
+    assert checked > 0
 
 
 def test_every_planned_dark_family_writes_a_whole_take(planned):

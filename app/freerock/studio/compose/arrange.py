@@ -522,7 +522,7 @@ class Song:
         under a theme where its notes are quick), where the tune leaves it room (`window`). Returns where the riff's
         strokes fall (the kick and the bass strike with them), or None where there is no riff."""
         if self.made.riff is not None and self.cast.riff is not None:
-            return self.riff_bar(key, chord, after, at, level, plain, self.cast.riff, " riff")
+            return self.riff_bar(key, chord, after, at, level, plain, self.cast.riff, " riff", whose)
         player = self.cast.figure
         if player is None:
             return None
@@ -549,17 +549,21 @@ class Song:
                 self.put(voice, player.inst, at + start, length, pitch, loud)
         return None
 
-    def riff_bar(self, key: Key, chord: Chord, after: Chord | None, at: float, level: float, plain: bool, player: Player, tag: str) -> list[float]:
-        """One bar of the riff on a guitar: its power chords on the bar's root (a push on the next bar's), its lick running
-        into the next root; plain under a theme. Returns where its strokes fall."""
-        riff = self.made.riff
+    def riff_bar(self, key: Key, chord: Chord, after: Chord | None, at: float, level: float, plain: bool, player: Player, tag: str,
+                 whose: str = "first") -> list[float]:
+        """One bar of the riff on a guitar (the second theme's own under the second theme): its power chords on the bar's
+        root (a push on the next bar's), its lick running into the next root; plain under a theme. Returns where its
+        strokes fall."""
+        riff = self.made.riffs.get(whose) or self.made.riff
         index = int(round(at / self.beats))
         strokes = list(riff.bar(index))
         if plain:
             strokes = accompany.plain(strokes, self.beats)
+        lift = riff.lift if max(self.power_chord(key, chord, player, riff.lift)) <= player.inst.high else 0
         guitar = key.home(player.inst.low + 5)
         while guitar < player.inst.low:
             guitar += 12
+        guitar += lift
         voice = self.voice("rhythm", player, tag, "riff" if tag == " riff" else "alone")
         loud = min(max(hard(level) + ROLE["riff"], 0.05), 1.0)
         before = None
@@ -576,7 +580,7 @@ class Song:
                 continue
             target = (after or chord) if kind == "push" else chord
             sung = self.sounding_tune(at + start, length)
-            chord_notes = self.power_chord(key, target, player)
+            chord_notes = self.power_chord(key, target, player, lift)
             for pitch in chord_notes:
                 if pitch != chord_notes[0] and sung and pitch > min(sung) - 3:
                     continue                                   # (the riff leaves the tune its room: nothing of it over the tune)
@@ -593,12 +597,13 @@ class Song:
         return out
 
     @staticmethod
-    def power_chord(key: Key, chord: Chord, player: Player) -> list[int]:
-        """A power chord's pitches on a guitar: its root in the guitar's lowest octave, its fifth and octave over it as far
-        as the instrument reaches; on an instrument of one voice (a saxophone) its root alone."""
+    def power_chord(key: Key, chord: Chord, player: Player, lift: int = 0) -> list[int]:
+        """A power chord's pitches on a guitar: its root in the guitar's lowest octave (`lift` over it: an octave up the
+        neck), its fifth and octave over it as far as the instrument reaches; on an instrument of one voice (a saxophone)
+        its root alone."""
         semis = accompany.power(key, chord)
         root_class = (key.tonic + semis[0]) % 12
-        root = next(pitch for pitch in range(player.inst.low, player.inst.low + 12) if pitch % 12 == root_class)
+        root = next(pitch for pitch in range(player.inst.low + lift, player.inst.low + lift + 12) if pitch % 12 == root_class)
         if "sax" in player.played:
             return [root]
         return [pitch for pitch in (root + semi - semis[0] for semi in semis) if pitch <= player.inst.high]

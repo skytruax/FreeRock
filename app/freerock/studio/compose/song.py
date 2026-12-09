@@ -56,6 +56,10 @@ class Material:
         rng = stream(fam, take, "accompaniment")
         kinds = list(character.figures)
         self.riff = accompany.riff(rng, key) if character.band and any(kind in accompany.RIFF_FIGURES for kind in kinds) else None
+        # The second theme's own riff, of the first's material (on a generator of its own, so that nothing else drawn here
+        # moves): busier under a broad second theme, sparer under a busy one, an octave up where that theme lies higher.
+        self.riffs = {"first": self.riff, "second": accompany.second_riff(stream(fam, take, "second riff"), self.riff, busier=dense,
+                                                                          higher=not lower) if self.riff else None}
         plain_kinds = [kind for kind in kinds if kind not in accompany.RIFF_FIGURES] or ["strum" if character.band else "arp"]
         rng.shuffle(plain_kinds)
         self.figure = {"first": accompany.figure(rng, plain_kinds[0], fam.metre),

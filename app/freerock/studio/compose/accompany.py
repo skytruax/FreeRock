@@ -44,11 +44,17 @@ LICKS = {2: ((1, 0), (2, 0)), 4: ((3, 2, 1, 0), (2, 1, 2, 0), (3, "b", 1, 0), (1
 @dataclass(frozen=True)
 class Riff:
     """A riff of one or two bars: each bar's strokes (where, how long, what: "chord", "stab", "push" or a lick's note,
-    given as semitones over the key note), and whether its lick runs on into the next bar's root."""
+    given as semitones over the key note), and whether its lick runs on into the next bar's root; `lift`, how far over the
+    guitar's lowest octave its chords are struck (12: an octave up the neck, a second theme's riff over a higher tune)."""
     bars: tuple[tuple[tuple[float, float, str, int], ...], ...]
+    lift: int = 0
 
     def bar(self, index: int) -> tuple[tuple[float, float, str, int], ...]:
         return self.bars[index % len(self.bars)]
+
+    def beat_strokes(self) -> tuple[frozenset[float], ...]:
+        """Where each bar strikes on the beat: what the band plays of it under a theme (`plain`)."""
+        return tuple(frozenset(at for at, _, kind, _ in bar if kind != "lick" and abs(at - round(at)) < EPS) for bar in self.bars)
 
 
 def pentatonic(key: Key) -> dict[str, int]:
@@ -66,25 +72,47 @@ def riff(rng: random.Random, key: Key, two: bool = True) -> Riff:
     first, second = rng.choice(HITS)
     if not two:
         second = first.replace("L", ".").replace("P", ".")
-    out = []
-    for pattern in (first, second):
-        strokes: list[tuple[float, float, str, int]] = []
-        lick_at = [index for index, mark in enumerate(pattern) if mark == "L"]
-        lick = list(rng.choice(LICKS[len(lick_at)])) if lick_at else []
-        for index, mark in enumerate(pattern):
-            at = index * 0.5
-            if mark in "Xx":
-                ring = 1
-                while index + ring < len(pattern) and pattern[index + ring] == "-":
-                    ring += 1
-                strokes.append((at, 0.5 * ring if mark == "X" else 0.3, "chord" if mark == "X" else "stab", 0))
-            elif mark == "P":
-                strokes.append((at, 0.5, "push", 0))
-            elif mark == "L":
-                place = lick[lick_at.index(index)]
-                strokes.append((at, 0.4 if place == "b" else 0.5, "lick", -1 if place == "b" else int(place)))
-        out.append(tuple(strokes))
-    return Riff(tuple(out))
+    return Riff(tuple(laid_out(rng, pattern) for pattern in (first, second)))
+
+
+def laid_out(rng: random.Random, pattern: str) -> tuple[tuple[float, float, str, int], ...]:
+    """A bar of HITS as strokes, its lick (LICKS) drawn for the air it leaves."""
+    strokes: list[tuple[float, float, str, int]] = []
+    lick_at = [index for index, mark in enumerate(pattern) if mark == "L"]
+    lick = list(rng.choice(LICKS[len(lick_at)])) if lick_at else []
+    for index, mark in enumerate(pattern):
+        at = index * 0.5
+        if mark in "Xx":
+            ring = 1
+            while index + ring < len(pattern) and pattern[index + ring] == "-":
+                ring += 1
+            strokes.append((at, 0.5 * ring if mark == "X" else 0.3, "chord" if mark == "X" else "stab", 0))
+        elif mark == "P":
+            strokes.append((at, 0.5, "push", 0))
+        elif mark == "L":
+            place = lick[lick_at.index(index)]
+            strokes.append((at, 0.4 if place == "b" else 0.5, "lick", -1 if place == "b" else int(place)))
+    return tuple(strokes)
+
+
+def second_riff(rng: random.Random, first: Riff, busier: bool, higher: bool) -> Riff:
+    """The second theme's riff, made of the first's material so that the band's two themes differ as their tunes do: another
+    of HITS, whose strokes on the beat (what the band plays under a theme) are not the first's, busier under a broad
+    second theme (`busier`) and sparer under a busy one; another lick for its air; and struck an octave up the neck where
+    the second theme lies over the first (`higher`), as a band answers a riff higher up. Where no other riff has the beat
+    strokes asked for, the nearest of the others."""
+    plain_first = first.beat_strokes()
+    count_first = sum(len(each) for each in plain_first)
+    options = []
+    for pair in HITS:
+        strokes = tuple(frozenset(index * 0.5 for index, mark in enumerate(pattern) if mark in "Xx" and index % 2 == 0) for pattern in pair)
+        if strokes == plain_first:
+            continue
+        count = sum(len(each) for each in strokes)
+        options.append((0 if (count > count_first) == busier and count != count_first else 1, pair))
+    best = min(rank for rank, _ in options)
+    pair = rng.choice([pair for rank, pair in options if rank == best])
+    return Riff(tuple(laid_out(rng, pattern) for pattern in pair), lift=12 if higher else 0)
 
 
 def lick_note(key: Key, after: Chord, place: int, before: int | None = None) -> int:
