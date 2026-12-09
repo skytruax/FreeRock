@@ -467,6 +467,28 @@ def write_hook(fam: house.Family, take: int, palette: dict, unlike: tuple = ()) 
         made = _sung(rng, loop, centre, unlike)
     else:
         made = _hard(rng, loop, centre, kind, unlike)
+    return _phrased(made, loop, "%s/%d" % (fam.name, take))
+
+
+def made_of(fam: house.Family, take: int, statement: list, kind: str, way: str, centre: int) -> Hook:
+    """A take's hook made of a statement written already (an old song's own hook, put right by the rule: studio.rework),
+    two bars over the loop's first: its answer, its development and its two phrases made of it as `write_hook` makes them
+    of a statement of its own (a sung hook's or a riff's answer and development as a sung hook's, `kind` and `way` saying
+    how it is played and said over other chords; a hard song's as a hard riff's), and held to the rule the same way."""
+    loop = Loop(fam)
+    rhythm = tuple((at, length) for at, length, _, _ in statement)
+    made = Hook(kind, 2, way, centre, accents(statement), [], [], rhythm=rhythm)
+    if kind in HARD_WAYS:
+        made.answer, made.development = _hard_answers(made, loop, MANNERS[kind])
+    else:
+        rng = stream(fam, take, "hook")
+        made.answer = _answer_sung(rng, made, loop)
+        made.development = _develop_sung(rng, made, loop)
+    return _phrased(made, loop, "%s/%d" % (fam.name, take))
+
+
+def _phrased(made: Hook, loop: Loop, name: str) -> Hook:
+    """A hook with its two phrases (`phrases`), every statement of them held to the rule: an error where one breaks it."""
     made.first, made.second = phrases(made, loop)
     for half in (made.first, made.second):
         for start in range(0, PHRASE, made.bars):
@@ -475,7 +497,7 @@ def write_hook(fam: house.Family, take: int, palette: dict, unlike: tuple = ()) 
             wrong = faults(moved, loop.chords(start, made.bars), loop, span=MANNERS.get(made.kind, SUNG).span + 2,
                            repeats=MANNERS.get(made.kind, SUNG).repeats + (1 if made.kind != "sung" else 0))
             if wrong:
-                raise ValueError("%s/%d: the hook's statement over bars %d-%d breaks the rule: %s" % (fam.name, take, start, start + made.bars - 1, "; ".join(wrong[:3])))
+                raise ValueError("%s: the hook's statement over bars %d-%d breaks the rule: %s" % (name, start, start + made.bars - 1, "; ".join(wrong[:3])))
     return made
 
 
@@ -732,6 +754,12 @@ def _hard(rng: random.Random, loop: Loop, centre: int, way: str, unlike: tuple) 
     tried.sort(key=lambda each: each[0])
     _, line, rhythm = tried[0]
     hook = Hook(way, 2, "root", centre, accents(line), [], [], rhythm=rhythm)
+    hook.answer, hook.development = _hard_answers(hook, loop, manner)
+    return hook
+
+
+def _hard_answers(hook: Hook, loop: Loop, manner: Manner) -> tuple[list, list]:
+    """A hard song's riff's answer and development (`_hard`)."""
     # The answer: its first bar over the answer's bars, and the second with its last half bar left out, the breath before
     # the riff comes round, its last stroke on the root.
     answer_chords = loop.chords(PHRASE - 2, 2)
@@ -740,7 +768,7 @@ def _hard(rng: random.Random, loop: Loop, centre: int, way: str, unlike: tuple) 
     if kept and kept[-1][0] >= BAR:
         at, length, step, loud = kept[-1]
         kept[-1] = (at, min(length, BAR + BAR // 2 - at), loop.root_near(answer_chords[min(at // BAR, 1)], step), loud)
-    hook.answer = kept if not faults(kept, answer_chords, loop, span=manner.span + 2, repeats=manner.repeats + 1) else said
+    answer = kept if not faults(kept, answer_chords, loop, span=manner.span + 2, repeats=manner.repeats + 1) else said
     # The development: the second bar a fourth (or a third) higher, steps over the roots there.
     develop_chords = loop.chords(PHRASE - 4, 2)
     said = fit(hook, hook.statement, loop, PHRASE - 4)
@@ -748,11 +776,8 @@ def _hard(rng: random.Random, loop: Loop, centre: int, way: str, unlike: tuple) 
         moved = [note if note[0] < BAR else (note[0], note[1], note[2] + lift, note[3]) for note in said]
         fixed = mend(moved, develop_chords, loop)
         if fixed is not None and not faults(fixed, develop_chords, loop, span=manner.span + 2, repeats=manner.repeats + 1):
-            hook.development = fixed
-            break
-    else:
-        hook.development = said
-    return hook
+            return answer, fixed
+    return answer, said
 
 
 # ---------------------------------------------------------------------------------------------------------------------

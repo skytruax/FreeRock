@@ -64,9 +64,10 @@ def hard(energy: float) -> float:
 
 class Song:
     """One take of a family, written whole (see the module's account). What `build.write` reads of it: `voices` (by
-    channel and name), `solo_key`, `soft_war`."""
+    channel and name), `solo_key`, `soft_war`. `made`: the take's material where it is given (an old song's own tunes,
+    reworked: studio.rework); else the composer writes it (`song.Material`)."""
 
-    def __init__(self, fam: Family, take: int):
+    def __init__(self, fam: Family, take: int, made: Material | None = None):
         if fam.metre not in material.STRONG:
             raise ValueError("%s is in %s: the composer writes in %s only (2026-11-26: nothing new in 5/4 or 7/8)"
                              % (fam.name, fam.metre, ", ".join(material.STRONG)))
@@ -92,7 +93,7 @@ class Song:
         beat_s = 60.0 / fam.bpm
         sizes = (1.0, 2.0) if self.pulse == 1.0 else (self.group[-1], self.group[-1] + self.group[-2 if len(self.group) > 1 else -1])
         self.breath = min(next((size for size in sizes if size * beat_s >= 0.45), sizes[-1]), self.beats / 2)
-        self.made = Material(fam, take)
+        self.made = made if made is not None else Material(fam, take)
         self.cast = Cast(fam, take, self.made, stream(fam, take, "cast"))
         rng = stream(fam, take, "grooves")
         names = list(ch.grooves)

@@ -6,7 +6,8 @@ scores rose: docs/plan.md, the standing cycle.)
     cd app && uv run --no-sync --with numba python ../tools/revise.py knight/anywhere-barroom-blues-2/2 --recipe <file> [--dry]
         the recipe is a Python file with `revise(sheet) -> (what, why)`, which changes the sheet it is given; --dry changes
         nothing on the drive and says what it would change; --later changes the sheet and keeps the take of before, and leaves the
-        performing to the next list that comes to the song (a night's lane, with the renders' processors)
+        performing to the next list that comes to the song (a night's lane, with the renders' processors); --why "..." is written
+        into the sheet's history as why, in place of the recipe's own (tools/rework.py: an old song reworked)
     ... revise.py warcraft/coast-sea-king-3/1 --swap "full choir" violins --why "Kraken Admiral, 2.74/2.53: ..." --later
         gives the tune to another instrument (`swap_of`, the proven move), by the octave nearest its home or by --octaves
     ... revise.py knight/anywhere-barroom-blues-2/2 --back
@@ -160,11 +161,13 @@ def keep(track: str) -> Path:
     return into
 
 
-def revised(track: str, recipe) -> tuple[Sheet, str, str, list[str]]:
-    """The song's sheet with the recipe's change in it (nothing saved), what it is, why, and the parts it moved."""
+def revised(track: str, recipe, why: str = "") -> tuple[Sheet, str, str, list[str]]:
+    """The song's sheet with the recipe's change in it (nothing saved), what it is, why (`why` where it is given, else the
+    recipe's own), and the parts it moved."""
     sheet = Sheet.load(sheets.path_of(track))
     had, was = counts(sheet), played(sheet)
-    what, why = recipe(sheet)
+    what, said = recipe(sheet)
+    why = why or said
     sheet.revised(what, why, by="the musician")
     now, plays = counts(sheet), played(sheet)
     moved = []
@@ -188,7 +191,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--back", action="store_true", help="put the take of before the last revision back; again, the one before that")
     parser.add_argument("--swap", nargs=2, metavar=("VOICE", "INSTRUMENT"), help="give the tune (the busiest lead voice, VOICE) to INSTRUMENT (`swap_of`)")
     parser.add_argument("--octaves", type=int, default=None, help="with --swap: by this many octaves (by default the nearest the instrument's home)")
-    parser.add_argument("--why", default="", help="with --swap: why this song (what the judges gave it, what carried its tune)")
+    parser.add_argument("--why", default="", help="why this song, for its sheet's history: with --swap, said (what the judges gave it, what "
+                                                  "carried its tune); with --recipe, in place of the recipe's own")
     args = parser.parse_args(argv)
     folder = sheets.path_of(args.track).parent
     kept = before_of(args.track)
@@ -238,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.swap and not args.why:
         parser.error("--swap says --why: the song's reading and what carried its tune, for its sheet's history")
     recipe = swap_of(args.swap[0], args.swap[1], args.octaves, args.why) if args.swap else recipe_of(Path(args.recipe))
-    sheet, what, why, moved = revised(args.track, recipe)
+    sheet, what, why, moved = revised(args.track, recipe, args.why if args.recipe else "")
     print("%s, revision %d: %s (%s)" % (args.track, sheet.revision, what, why))
     print("\n".join("  " + row for row in moved))
     if args.dry:

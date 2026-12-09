@@ -510,17 +510,18 @@ def composer() -> str:
     return chosen
 
 
-def write(fam: Family, take: int) -> Sheet:
+def write(fam: Family, take: int, written=None) -> Sheet:
     """A take's music sheet, its first draft (2026-11-18: "the music sheet should be a separate concept and asset for
     every track, and updating it should be the golden rule"): the family's take as the writer writes it (`composer`:
     studio.compose, or orchestra.Take; its effect marks with it), what the desk stacks on it where the story calls for
     more, every part played as a player plays it (a few milliseconds early or late), and the strokes the other channels
-    give way under."""
+    give way under. `written`: a take the composer has written already (an old song reworked around its own tunes,
+    studio.rework), made into a sheet the same way."""
     character = fam.character
-    by = composer()
+    by = composer() if written is None else "compose"
     if by == "compose":
         from . import compose
-        written = compose.write(fam, take)
+        written = compose.write(fam, take) if written is None else written
         writer = {"name": compose.NAME, "edition": compose.EDITION}
     else:
         written = Take(fam, take)

@@ -125,9 +125,10 @@ def hook_of(fam: house.Family, take: int) -> material.Hook:
 
 class Song:
     """One House take written whole. What club's desk reads of it is what it read of the old writer's `house.Take`:
-    `sections`, `broken`, `seed`, `changes`, `meta()`, `frames`, `kick`, `hammered`, and its notes as `heard()`."""
+    `sections`, `broken`, `seed`, `changes`, `meta()`, `frames`, `kick`, `hammered`, and its notes as `heard()`. `hook`:
+    the take's hook where it is given (an old song's own, reworked: studio.rework); else the composer writes it."""
 
-    def __init__(self, fam: house.Family, take: int):
+    def __init__(self, fam: house.Family, take: int, hook: material.Hook | None = None):
         self.family, self.take = fam, take
         self.palette = palette_of(fam)
         self.loop = material.Loop(fam)
@@ -151,7 +152,7 @@ class Song:
         self.frames = int(round(self.bars * house.RATE * 240.0 / fam.bpm)) + int(round(house.POST_S * house.RATE))
         self.scene = None
         self.act = club.act_of(fam, take)
-        self.hook = hook_of(fam, take)
+        self.hook = hook if hook is not None else hook_of(fam, take)
         self.groove = section_groove.groove(fam, take, self.palette, material.stream(fam, take, "groove"))
         self.notes: dict[tuple[str, str, str], list] = defaultdict(list)
         self.hits: list[tuple[str, str, float, float, float]] = []

@@ -963,21 +963,22 @@ def house_composer() -> str:
     return chosen
 
 
-def write(name: str, take: int) -> Sheet:
-    """A House take's music sheet, its first draft, at its family's tempo (house.at)."""
+def write(name: str, take: int, written=None) -> Sheet:
+    """A House take's music sheet, its first draft, at its family's tempo (house.at). `written`: a take the composer has
+    written already (an old song reworked around its own hook, studio.rework), made into a sheet the same way."""
     with house.at(house.family(name).bpm):
-        return _write(name, take)
+        return _write(name, take, written)
 
 
-def _write(name: str, take: int) -> Sheet:
+def _write(name: str, take: int, written=None) -> Sheet:
     """A House take's music sheet, its first draft: what the writer asks to be played (`house_composer`: the composer,
     studio.compose.house, which hands its notes over as they are written; or the old writer, studio.house, taken down as it
     writes, `listen`), every part with its effect marks. Each part's low-pass follows its notes' brightness as the track
     opens and closes (`cutoff`), and its high-pass where the form takes the bottom away (`thinning`)."""
     fam = house.family(name)
-    if house_composer() == "compose":
+    if written is not None or house_composer() == "compose":
         from .compose import house as composer
-        track = composer.write(fam, take)
+        track = composer.write(fam, take) if written is None else written
         heard = track.heard()
         writer = {"name": composer.NAME, "edition": composer.EDITION}
         who = "the studio's composer (studio.compose.house, edition %d)" % composer.EDITION
