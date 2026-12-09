@@ -9,6 +9,8 @@ written anew (studio.rework says how). This file is a recipe for tools/revise.py
     ... python ../tools/rework.py knight/<family>/<take> [house/<family>/<take> ...]
         the same reworks on paper, nothing saved: where each tune was read, the first theme before and after over its chords, every
         note moved and why, and the summit (a House song's hook before and after, its answer and development, its last drop)
+
+tools/rework_next.py says which old songs to rework first.
 """
 from __future__ import annotations
 

@@ -1,8 +1,8 @@
-"""An old song reworked by the new composers' rules (studio.rework, tools/rework.py; 2026-12-09, the owner: "just keep making 4
-new songs for every old one you iterate, with the new composer rules"): its tunes read from its own sheet as the
+"""An old song reworked by the new composers' rules (studio.rework, tools/rework.py, tools/rework_next.py; 2026-12-09, the owner:
+"just keep making 4 new songs for every old one you iterate, with the new composer rules"): its tunes read from its own sheet as the
 old writer wrote them, put right by the composer's rule with the smallest changes (the rhythm and the line kept, every move counted),
 its family, take and title kept, everything else written anew around them, and the whole a revision beside the old that the next lane
-performs.
+performs; and the old songs offered in order, those of the evening of 24 November first.
 
 The old songs here are written on paper by the old writers as they stand (orchestra.Take, studio.house), so the tunes a rework reads
 can be held to the tunes those writers drew; nothing is read from or written under var/.
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -352,3 +353,86 @@ def test_a_house_songs_hook_is_read_as_the_old_writer_wrote_it_put_right_and_mad
         said = sorted((note for voice in new.parts["lead"].values() if voice.instrument == big for note in voice.notes
                        if drop["first"] * 4.0 - EPS <= note.start < drop["first"] * 4.0 + 8.0 - EPS), key=lambda note: note.start)
         assert [note.pitch % 12 for note in said] == [made.loop.pitch(step) % 12 for _, _, step in made.mended.notes], name
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Which old songs first
+# ---------------------------------------------------------------------------------------------------------------------
+def _write_take(var: Path, fam, take: int, when: str, writer: dict | None = None, tempo: float | None = None, sheet: bool = True) -> str:
+    style = "house" if not hasattr(fam, "character") else fam.character.style
+    folder = var / "studio" / style / fam.name / str(take)
+    folder.mkdir(parents=True)
+    (folder / "track.json").write_text(json.dumps({"title": "Song"}), encoding="utf-8")
+    if sheet:
+        if style == "house":
+            form, first = [], 0
+            for part, bars in fam.story:
+                form.append({"story": part, "first": first, "bars": bars})
+                first += bars
+            beats = 4.0
+        else:
+            form = [{"story": section.story, "part": section.part, "first": bar, "bars": section.bars, "key": key.name, "chords": list(section.chords)}
+                    for section, bar, key in rework.spans_of(fam)]
+            beats = fam.beats
+        about = {"writer": writer} if writer else {}
+        data = {"sheet": 1, "style": style, "family": fam.name, "take": take, "title": "%s %d" % (fam.name, take), "tempo": tempo or fam.bpm,
+                "beats": beats, "form": form, "about": about, "parts": {}, "airs": [],
+                "history": [{"revision": 1, "when": when, "by": "the writer", "what": "the first draft", "why": "written"}]}
+        (folder / "sheet.json").write_text(json.dumps(data), encoding="utf-8")
+    return "%s/%s/%d" % (style, fam.name, take)
+
+
+def test_the_chooser_offers_the_evening_of_24_november_first_then_the_most_heard_and_leaves_out_what_it_must(tmp_path):
+    from freerock.studio import house
+    chooser = _tool("rework_next")
+    plan = [fam for fam, _ in build.plan()]
+    knights = [fam for fam in plan if fam.character.style == "knight" and fam.metre == "4/4" and fam.key.mode in material.DARK][:3]
+    barred = next(fam for fam in plan if fam.character.style == "knight" and (fam.metre != "4/4" or fam.key.mode not in material.DARK))
+    early, late = "2026-11-21T10:00:00", "2026-11-30T10:00:00"
+    a1 = _write_take(tmp_path, knights[0], 1, early)
+    a2 = _write_take(tmp_path, knights[0], 2, early)
+    b1 = _write_take(tmp_path, knights[1], 1, early)
+    c1 = _write_take(tmp_path, knights[2], 1, late)
+    c2 = _write_take(tmp_path, knights[2], 2, late)
+    c3 = _write_take(tmp_path, knights[2], 3, late)
+    bad = _write_take(tmp_path, knights[1], 2, early)
+    resting_bad = _write_take(tmp_path, knights[1], 3, early)
+    _write_take(tmp_path, knights[1], 4, early, sheet=False)
+    _write_take(tmp_path, knights[1], 5, early, writer={"name": "compose", "edition": 1})
+    _write_take(tmp_path, knights[1], 6, early, writer={"name": "compose", "edition": 1, "rework": 2})
+    _write_take(tmp_path, knights[1], 7, early, tempo=knights[1].bpm + 1.0)
+    _write_take(tmp_path, barred, 1, early)
+    (tmp_path / "studio" / "knight" / "resting.txt").write_text("# resting\n%s/3 [bad] the owner's Bad\n" % knights[1].name, encoding="utf-8")
+    (tmp_path / "log").mkdir()
+    (tmp_path / "log" / "verdicts.jsonl").write_text("\n".join(json.dumps({"verdict": verdict, "track": track}) for verdict, track in (
+        ("bad", bad), ("bad", c3), ("clear", c3), ("good", a1))) + "\n", encoding="utf-8")
+    with sqlite3.connect(tmp_path / "plays.sqlite3") as db:
+        db.execute("create table parts (style text, track text, place integer, channel text, tier integer, stretch integer, plays integer, last real)")
+        for track, plays in ((a1, 3), (a2, 9), (b1, 5), (c2, 4)):
+            db.executemany("insert into parts values (?, ?, ?, ?, 1, 0, ?, 0)", [("knight", track, place, "lead", plays) for place in range(2)]
+                           + [("knight", track, 0, "bass", 50)])
+    found, left = chooser.offered(tmp_path, "knight", rework.planned)
+    # The evening's first, the most heard first and a family's second take after the others' first; then those heard; then the rest.
+    assert [old.track for old in found] == [a2, b1, a1, c2, c1, c3]
+    assert [old.evening for old in found] == [True] * 3 + [False] * 3 and [old.plays for old in found] == [18, 10, 6, 8, 0, 0]
+    assert dict(left) == {"no sheet (staged before sheets were kept)": 1, "the new composers' own": 1, "reworked already": 1,
+                          "its family planned otherwise since (another metre or form)": 1, "a metre or a mode new music is not written in": 1,
+                          "a standing Bad": 2}
+    assert resting_bad not in [old.track for old in found] and bad not in [old.track for old in found]
+    found, left = chooser.offered(tmp_path, "knight", rework.planned, any_mode=True)
+    assert len(found) == 6 + (barred.metre in chooser.WRITES)
+    # House: its dark families' songs, by the same order.
+    dark = next(fam for fam in house.PLAN if fam.mode in material.DARK)
+    light = next(fam for fam in house.PLAN if fam.mode not in material.DARK)
+    h1 = _write_take(tmp_path, dark, 1, "2026-11-22T10:00:00")
+    _write_take(tmp_path, light, 1, "2026-11-22T10:00:00")
+    found, left = chooser.offered(tmp_path, "house", rework.planned)
+    assert [old.track for old in found] == [h1] and found[0].evening and dict(left) == {"a metre or a mode new music is not written in": 1}
+
+
+def test_the_chooser_refuses_verdicts_it_cannot_read(tmp_path):
+    chooser = _tool("rework_next")
+    (tmp_path / "log").mkdir()
+    (tmp_path / "log" / "verdicts.jsonl").write_text('{"verdict": "bad", "track": "knight/a/1"}\nnot a verdict\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="cannot all be read"):
+        chooser.bad_of(tmp_path)
