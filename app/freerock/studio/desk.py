@@ -32,6 +32,19 @@ from .score import Note
 RATE = 48000
 TICKS = 960                    # to a quarter note, in the notes REAPER is given
 PITCH = 128                    # a Line's control on this "controller" is the pitch wheel: 0 to 16383, 8192 in tune
+# How REAPER bends a recording laid in (a Line's `bends`, the take's pitch envelope): its pitch shifter, written in the item's
+# PLAYRATE line as (mode << 16) | submode. This REAPER (7.86, asked with EnumPitchShiftModes on 2026-12-09) has SoundTouch (0),
+# a simple windowed one (2), élastique 3.3.3 Pro (9), Efficient (10) and Soloist (11), Rubber Band (13), Rrreeeaaa (14) and
+# ReaReaRea (15). Seven bent notes and four peaks' vibratos of MuseScore's four solo instruments (the lead guitar, the sweet
+# and fuzz leads, the fuzz viola) were rendered through each likely one and their pitch read. In a bent note's first 20 to 60 ms
+# élastique's Soloist was 0.38 semitones off the written bend (1.17 and 0.88 on two notes slurred into from a neighbour: it
+# lets their first 30 to 40 ms through unbent), Pro 0.21 (0.33 at worst); up the rise the Soloist 0.06, Pro 0.10; through the
+# vibrato the Soloist 0.11, Pro 0.06. Rubber Band remakes the whole recording, bent or not (held at nought, it differs from
+# the recording by more than the recording's own level). Held at nought, Pro and the Soloist leave a recording at the
+# project's rate as it was (87 dB under it); one at MuseScore's 44.1 kHz comes 0.44 of a sample later than unbent, through
+# another resampler, every band as loud as before.
+BENDER = (9 << 16) | 0         # élastique 3.3.3 Pro, Normal: REAPER's own default; plays a chord as well as one line
+BEND_RANGE = 2.0               # semitones a bend goes either way: as far as the sampler's pitch wheel reaches (`sounds.bent`)
 # Every project begins with this much silence, which is cut from what REAPER renders. Some
 # instruments (the AVL drum kits, DrumGizmo) fetch their recordings when the first stretch of
 # sound is asked of them, and play nothing in it: a note on the first beat would be lost.
@@ -355,6 +368,9 @@ class Line:
     send: float = 0.0                                            # how much of it goes to its folder's hall (1 is all of it)
     effects: list[str] = field(default_factory=list)             # effects put after its own, as `js` writes them
     clips: list[tuple[float, float, str]] = field(default_factory=list)      # recordings laid on it: (seconds in, seconds long, file)
+    # (beat, semitones off the note): its recordings bent, each by a pitch envelope of its own (`pitch_envelope`). A recording is
+    # taken to begin on the piece's first beat, as MuseScore's do, so the envelope moves with the recording wherever it is laid.
+    bends: list[tuple[float, float]] = field(default_factory=list)
 
 
 def _quote(text: str) -> str:
@@ -414,6 +430,22 @@ def _events(notes: list[Note], bpm: float, seconds: float, early: float, control
         now = tick
     out.append("E %d b0 7b 00" % max(end - now, 0))
     return out
+
+
+def pitch_envelope(points: list[tuple[float, float]], bpm: float) -> list[str]:
+    """A recording's "bend" marks ((beat, semitones off the note), as `sounds.bent` gives the sampler's wheel) as REAPER keeps
+    a take's pitch envelope in a project, inside the item after its source: each point in seconds from the item's start (where
+    the recording's first beat is), its value in semitones, drawn straight from point to point as the wheel is, no further than
+    the wheel goes (BEND_RANGE). In tune until the first mark, as the wheel is. (Read back from what REAPER 7.86 writes itself,
+    and rendered: 2026-12-09.)"""
+    second = 60.0 / bpm
+    marks = sorted(points, key=lambda each: each[0])
+    rows = ["      <PITCHENV", "        ACT 1 -1", "        VIS 1 1 1", "        LANEHEIGHT 0 0", "        ARM 0", "        DEFSHAPE 0 -1 -1"]
+    if marks and marks[0][1] != 0.0:
+        rows.append("        PT %.6f 0 0" % max(marks[0][0] * second - 0.001, 0.0))      # (an envelope holds its first value from the start)
+    for at, value in marks:
+        rows.append("        PT %.6f %.6g 0" % (max(at * second, 0.0), min(max(value, -BEND_RANGE), BEND_RANGE)))
+    return rows + ["      >"]
 
 
 def track(line: Line, *, bpm: float, seconds: float, folder: int = 0, selected: bool = False, number: int = 0,
@@ -484,8 +516,15 @@ def track(line: Line, *, bpm: float, seconds: float, folder: int = 0, selected: 
         out += ["        " + event for event in _events(line.notes, bpm, seconds, line.early, line.controls)]
         out += ["      >", "    >"]
     for at, long, file in line.clips:
-        out += ["    <ITEM", "      POSITION %.6f" % (at + LEAD), "      LENGTH %.6f" % long, "      LOOP 0", "      <SOURCE " + source_kind(file),
-                "        FILE " + _quote(file), "      >", "    >"]
+        out += ["    <ITEM", "      POSITION %.6f" % (at + LEAD), "      LENGTH %.6f" % long, "      LOOP 0"]
+        if line.bends:
+            # Bent by its pitch envelope, through BENDER. The line as REAPER writes it: the rate, the pitch kept when the rate
+            # changes, semitones up or down, the shifter, and two more as REAPER sets them.
+            out.append("      PLAYRATE 1 1 0 %d 0 0.0025" % BENDER)
+        out += ["      <SOURCE " + source_kind(file), "        FILE " + _quote(file), "      >"]
+        if line.bends:
+            out += pitch_envelope(line.bends, bpm)
+        out.append("    >")
     out.append("  >")
     return "\n".join(out)
 

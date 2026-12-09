@@ -1710,7 +1710,7 @@ def marked(voice: Voice, bpm: float) -> list[str]:
     it shouldnt be standard"): the pedals (studio/jsfx/pedals) and the filters (studio/jsfx/sweep), each mark drawn as
     that effect's envelope, set as the part's settings say. None for a part with no marks."""
     marks, settings = voice.effects, voice.settings
-    unknown = set(marks) - set(PEDAL_MARKS) - set(SWEEP_MARKS) - {"bend"}         # (a bend is the pitch wheel's: `bent`)
+    unknown = set(marks) - set(PEDAL_MARKS) - set(SWEEP_MARKS) - {"bend"}         # (a bend is the wheel's, `bent`, or a recording's envelope)
     if unknown:
         raise ValueError("The desk does not play the effect marks %s" % ", ".join(sorted(unknown)))
     second = 60.0 / bpm
@@ -1746,7 +1746,8 @@ def lines(voice: Voice, title: str, bpm: float, *, taste: float = 1.0, room: flo
     are the studio's own. `muse_level` measures MuseScore's recordings to a level (see `_muse`):
     for a voice that shares its channel with the studio's own players. What the voice's effect
     marks ask for (`marked`) goes on each of its tracks after the track's own tone, before its
-    echo, its tape and its room: where a pedalboard goes."""
+    echo, its tape and its room: where a pedalboard goes. Its bends are the pitch wheel of a
+    track that plays notes (`bent`), and the pitch envelope of a recording laid in (desk.Line.bends)."""
     made = _lines(voice, title, bpm, taste=taste, room=room, seed=seed, muse_level=muse_level)
     lift = voice.settings.get("gain db", 0.0)
     if lift:
@@ -1757,9 +1758,17 @@ def lines(voice: Voice, title: str, bpm: float, *, taste: float = 1.0, room: flo
         for line in made:
             line.effects = list(line.effects[:1]) + pedals + list(line.effects[1:])
     if voice.effects.get("bend"):
-        wheel = bent(voice.effects["bend"], bpm)
+        marks = voice.effects["bend"]
+        wheel = bent(marks, bpm)
         for line in made:
-            line.controls = sorted(line.controls + wheel)       # on each of its players' tracks: whichever plays the note is bent
+            if line.notes:
+                line.controls = sorted(line.controls + wheel)       # on each of its players' tracks: whichever plays the note is bent
+            if line.clips:
+                # (2026-12-09: a recording laid in, MuseScore's, has no wheel, and its bends were dropped without a word: the
+                # lead guitar's, the sweet and fuzz leads' and the fuzz viola's solos played straight.) The recording is bent
+                # itself, by a pitch envelope on it (desk.pitch_envelope); where it holds several notes at once, they are bent
+                # together, as a whammy bar bends them.
+                line.bends = list(marks)
     return made
 
 

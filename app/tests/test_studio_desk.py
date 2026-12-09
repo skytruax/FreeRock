@@ -234,6 +234,105 @@ def test_a_line_of_single_notes_is_slurred_and_chords_are_not():
     assert sounds._slurred([Note(0.0, 2.0, 60, 0.5), Note(1.0, 2.0, 64, 0.5)], 1.0) is None       # one over the other
 
 
+# --- a recording bent ----------------------------------------------------------------------------
+# A take's pitch envelope as REAPER 7.86 writes it itself (2026-12-09: a recording laid in at 1 s, its shifter set, the envelope
+# put on it by REAPER's own "Take: Toggle take pitch envelope", two points set, the item read back; the file's name put plainly):
+# inside the item, after its source; each point's time in seconds from the item's start, its value in semitones, its shape (0:
+# straight on to the next).
+REAPERS_OWN = ["PLAYRATE 1 1 0 720896 0 0.0025", "CHANMODE 0", "GUID {92DA5B6A-0B46-CF81-584C-15A9F266B544}", "<SOURCE WAVE",
+               'FILE "/a/tone.wav"', ">", "<PITCHENV", "EGUID {32CF5473-ABB4-1154-F6E1-7832FAB2AA35}",
+               "ACT 1 -1", "VIS 1 1 1", "LANEHEIGHT 0 0", "ARM 0", "DEFSHAPE 0 -1 -1", "PT 0 0 0", "PT 0.5 -2 0", "PT 0.64 0 0", ">", ">"]
+# A solo's bend and the start of its vibrato, as `compose.solo.marks` writes them at 125 to the minute (a beat is 0.48 s):
+# let down in the breath before the note on beat 10, pushed up onto it over 0.14 s, then pushed sharp and let back.
+MARKS = [(9.98, 0.0), (9.99, -2.0), (10.2917, 0.0), (11.0, 0.0), (11.1894, 0.3), (11.3788, 0.0)]
+SECONDS = [4.7904, 4.7952, 4.940016, 5.28, 5.370912, 5.461824]
+
+
+def _item(text: str, at: int = 0) -> list[str]:
+    """The `at`th item of a track as written, its rows stripped."""
+    rows = [row.strip() for row in text.split("\n")]
+    starts = [index for index, row in enumerate(rows) if row == "<ITEM"]
+    first, depth = starts[at], 0
+    for index in range(first, len(rows)):
+        depth += 1 if rows[index].startswith("<") else -1 if rows[index] == ">" else 0
+        if depth == 0:
+            return rows[first:index + 1]
+    raise AssertionError("an item that is not closed")
+
+
+def _envelope(item: list[str]) -> list[tuple[float, float]]:
+    rows = item[item.index("<PITCHENV"):]
+    return [(float(row.split()[1]), float(row.split()[2])) for row in rows[:rows.index(">")] if row.startswith("PT ")]
+
+
+def test_a_recording_with_bends_is_bent_by_a_pitch_envelope_on_its_item():
+    """(2026-12-09: MuseScore's leads were laid in as recordings, which have no pitch wheel, and their bends were dropped
+    without a word.) A recorded line's bends are a pitch envelope on each of its items, written as REAPER writes one itself,
+    after the source: each point in seconds from the item's start, which is the recording's first beat, wherever the item is
+    laid; in semitones, no further than the wheel goes; through élastique Pro, and in tune until the first mark."""
+    own = REAPERS_OWN[REAPERS_OWN.index("<PITCHENV"):-1]
+    line = desk.Line("solo", TEMPLATE, clips=[(0.011, 30.0, "/a/solo.flac")], bends=MARKS)
+    item = _item(desk.track(line, bpm=125.0, seconds=60.0))
+    assert item[:5] == ["<ITEM", "POSITION 1.011000", "LENGTH 30.000000", "LOOP 0", "PLAYRATE 1 1 0 %d 0 0.0025" % desk.BENDER]
+    assert desk.BENDER == 589824                                                                   # élastique 3.3.3 Pro, Normal
+    assert [word for index, word in enumerate(REAPERS_OWN[0].split()) if index != 4] == [word for index, word in enumerate(item[4].split()) if index != 4]
+    assert item[5:8] == ["<SOURCE FLAC", 'FILE "/a/solo.flac"', ">"] and item[8] == "<PITCHENV"
+    envelope = item[8:item.index(">", 8) + 1]
+    assert [row for row in envelope if not row.startswith("PT ")] == [row for row in own if not row.startswith(("PT ", "EGUID"))]
+    assert [at for at, _ in _envelope(item)] == pytest.approx(SECONDS, abs=1e-6)                 # not moved by the lead-in or the 11 ms
+    assert [value for _, value in _envelope(item)] == [value for _, value in MARKS]
+    assert item[-1] == ">" and item.index(">", 8) == len(item) - 2
+    two = desk.Line("solo", TEMPLATE, clips=[(0.0, 9.0, "/a/one.flac"), (0.0, 9.0, "/a/two.flac")], bends=MARKS)
+    text = desk.track(two, bpm=125.0, seconds=60.0)
+    assert _envelope(_item(text, 0)) == _envelope(_item(text, 1)) and text.count("<PITCHENV") == 2
+    # Too far, or bent from the first: no further than the wheel, and in tune until then, as the wheel is.
+    points = [row.strip() for row in desk.pitch_envelope([(2.0, -3.5), (2.5, 0.0)], 120.0) if "PT " in row]
+    assert points == ["PT 0.999000 0 0", "PT 1.000000 -2 0", "PT 1.250000 0 0"]
+
+
+def test_a_recording_without_bends_is_laid_in_as_before():
+    rows = desk.track(desk.Line("riff", TEMPLATE, clips=[(0.25, 12.5, "/a/riff.flac")]), bpm=125.0, seconds=60.0).split("\n")
+    assert rows[rows.index("    <ITEM"):] == ["    <ITEM", "      POSITION 1.250000", "      LENGTH 12.500000", "      LOOP 0", "      <SOURCE FLAC",
+                                               '        FILE "/a/riff.flac"', "      >", "    >", "  >"]
+
+
+def test_a_solo_muse_plays_is_bent_on_its_recording_and_a_sampled_one_on_the_wheel(monkeypatch, tmp_path):
+    """A solo MuseScore plays is laid in as its recording, and its "bend" marks become that recording's pitch envelope: the
+    lead guitar's, at the seconds its notes are played; a riff played twice, each guitar's on its own recording, the second
+    laid 11 ms late with its envelope. A solo the sampler plays keeps its pitch wheel and has no envelope (bent once); a part
+    with no marks has neither."""
+    from freerock.studio import muse, sounds
+    from freerock.studio.score import Voice
+    recording = tmp_path / "solo.flac"
+    soundfile.write(str(recording), np.zeros((48000 * 6, 2), dtype=np.float32), 48000)
+    monkeypatch.setattr(muse, "available", lambda: True)
+    monkeypatch.setattr(muse, "sounds", lambda: True)
+    monkeypatch.setattr(muse, "perform", lambda *args, **kwargs: recording)
+    notes = [Note(8.0, 1.9, 64, 0.7), Note(10.0, 2.9, 66, 0.8)]
+    solo, = sounds.lines(Voice(notes=list(notes), instrument="lead guitar", effects={"bend": MARKS}), "lead guitar solo", 125.0)
+    text = desk.project([(desk.Line("lead", desk.bare("lead", [])), [solo])], bpm=125.0, seconds=8.0, out=tmp_path)
+    item = _item(text)
+    assert "<PITCHENV" in item, "the solo's bends were dropped"
+    assert "POSITION 1.000000" in item and [at for at, _ in _envelope(item)] == pytest.approx(SECONDS, abs=1e-6)
+    assert solo.clips and not solo.notes and solo.bends == MARKS
+    twice = sounds.lines(Voice(notes=list(notes), instrument="fuzz guitar", effects={"bend": MARKS}), "riff", 125.0)
+    text = desk.project([(desk.Line("rhythm", desk.bare("rhythm", [])), twice)], bpm=125.0, seconds=8.0, out=tmp_path)
+    assert len(twice) == 2 and [_item(text, at)[1] for at in (0, 1)] == ["POSITION 1.000000", "POSITION 1.011000"]
+    assert _envelope(_item(text, 0)) == _envelope(_item(text, 1)) and [at for at, _ in _envelope(_item(text, 1))] == pytest.approx(SECONDS, abs=1e-6)
+    straight, = sounds.lines(Voice(notes=list(notes), instrument="lead guitar"), "lead guitar", 125.0)
+    assert not straight.bends and "PITCHENV" not in desk.track(straight, bpm=125.0, seconds=8.0)
+    # The sampler's: the wheel on its notes, as before, and no envelope.
+    monkeypatch.setattr(sounds, "level", lambda name: {"before": 0.0, "after": 0.0})
+    monkeypatch.setattr(sounds, "track_of", lambda name, slurs=False: TEMPLATE)
+    sampled = sounds.lines(Voice(notes=list(notes), instrument="hollow lead", effects={"bend": MARKS}), "hollow lead solo", 125.0)
+    wheel = sounds.bent(MARKS, 125.0)
+    assert sampled and all(line.notes and not line.clips and not line.bends for line in sampled)
+    for line in sampled:
+        assert set(wheel) <= set(line.controls)
+        written = desk.track(line, bpm=125.0, seconds=8.0)
+        assert " e0 00 00" in written and "PITCHENV" not in written and "PLAYRATE" not in written     # the wheel at its foot: two semitones down
+
+
 def _fake_reaper(tmp_path, monkeypatch, body: str):
     """A stand-in for REAPER: a shell script with the given body, in a home of its own."""
     import stat

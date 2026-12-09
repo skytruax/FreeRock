@@ -14,11 +14,12 @@ written in pitches, since its blue note is no step of the scale.
   rising sequence), then a run up the pentatonic and the notes of each chord; and the last bar is the peak: the highest
   note of the solo (the key note, or the last chord's highest note where the key note lies a fourth or more under it),
   held with vibrato, then a breath.
-- BENDS are the sheet's "bend" marks (score.EFFECTS: semitones off the written note, the pitch wheel that `sounds.bent`
-  draws), as a guitarist bends: a held note of the chord struck on the pentatonic's note a whole tone under it and pushed
-  up onto it. The peak is bent so where that note is the pentatonic's and the run has not come up to the note a semitone
-  under it (a leading note goes up by itself), and about half of the tune's held notes. The vibrato at the peak is the
-  same mark: the string pushed a little sharp and let back, about five and a half times a second, wider as it is held.
+- BENDS are the sheet's "bend" marks (score.EFFECTS: semitones off the written note; the pitch wheel that `sounds.bent`
+  draws for the sampler, the pitch envelope that `desk.pitch_envelope` lays on a recording MuseScore makes), as a
+  guitarist bends: a held note of the chord struck on the pentatonic's note a whole tone under it and pushed up onto it.
+  The peak is bent so where that note is the pentatonic's and the run has not come up to the note a semitone under it (a
+  leading note goes up by itself), and about half of the tune's held notes. The vibrato at the peak is the same mark: the
+  string pushed a little sharp and let back, about five and a half times a second, wider as it is held.
 - THE TWIN (`twin`), where the band has a second singer for the tune, harmonises the sung tune, the climb and the peak
   from the same notes: a third under, or a sixth under where the twin does not reach the third; the notes on the strong
   beats and the long ones on the chord (a fourth or a fifth under where the third or the sixth is not the chord's).
