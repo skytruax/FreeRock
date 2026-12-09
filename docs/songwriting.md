@@ -107,8 +107,18 @@ family's own levels.
   half develops it: the motif an octave up as a call, a repeated-note answer, the answer moved up a
   chord note at a time, a run to the peak, and the peak (the key note, or the last chord's highest
   note) held with a vibrato that widens. Held chord notes are bent up from a whole tone under, written
-  as the sheet's `bend` marks. Where the band has a second singer for the tune, it plays a third under
-  the solo, or a sixth under where it cannot reach the third, its strong-beat notes on the chord.
+  as the sheet's `bend` marks, and so is the vibrato. A lead the sampler plays (the garage band's
+  hollow lead, the skald band's erhu) is bent on its pitch wheel. A lead MuseScore plays (the house
+  band's lead guitar, the sweet and fuzz leads, the fuzz viola: all 30 of the sampled solos) is laid
+  in as its recording, and the recording itself is bent: the marks become a pitch envelope on its
+  item in the REAPER project, in seconds from the recording's first beat, through élastique Pro
+  (`desk.pitch_envelope`, `desk.BENDER`; since 2026-12-09, before which those marks were dropped).
+  Rendered and read, the fuzz lead's bent peak stands 1.35 semitones under its note 50 ms after it is
+  struck (1.26 written) and is on it 0.15 s after, and its vibrato swings 5.5 times a second as
+  written; élastique's Soloist mode, tried first, let the first 30 to 40 ms of a note slurred into go
+  by unbent. Where a recording holds several notes at once, they are bent together, as a whammy bar
+  bends them. Where the band has a second singer for the tune, it plays a third under the solo, or a
+  sixth under where it cannot reach the third, its strong-beat notes on the chord.
 - **The close** plays the ground once more, softening. It brings a phrase of the motif home to the
   key note, its last unit on the key's own chord. Half of the light wandering and night songs end on
   the fifth instead. The last note is held over the band's last stroke, then silence.
@@ -156,9 +166,6 @@ sample of every style, meter, dark mode and length of theme.
 - a harmonica's solo as a harp player plays it (4.10; the composer's solos are the lead guitar's);
 - the Muse percussion colors (mark tree, field drum, taiko, cymbal roll);
 - more than one war-drum pattern in a take;
-- the bends heard on most bands: the `bend` marks become pitch-wheel moves only for a part the
-  sampler plays (the garage band's hollow lead, the skald band's erhu). MuseScore's leads are laid in
-  as recordings, and their marks are dropped without a word (`desk.track`);
 - a rise for every family: about a third still fall back to the edition 1 rise, a long rise can
   hammer one interval, and its high point can come a few bars before the arrival;
 - a twin for most house-band solos (the twin comes only from a band's second singer for the tune);

@@ -14,8 +14,12 @@ dictated, where it drove the change.
 - A band's guitar solo sings the tune, its strong-beat notes unchanged, with pentatonic and blue-note passing notes on the weak
   eighths, then develops it: a call an octave up, a repeated-note answer, the answer moved up, a run to the peak, and the peak held
   with vibrato. A second singer for the tune harmonizes it in thirds or sixths. Of 86 Knight Rock families, 81 now develop their
-  solo (none before). Bends are written on held chord notes, but are heard only on the two leads the sampler plays: MuseScore's leads
-  drop them.
+  solo (none before). Bends are written on held chord notes, and the peak's vibrato with them.
+- A lead MuseScore plays bends: its recording carries the solo's bends and vibrato as a pitch envelope in the REAPER project, through
+  élastique Pro (until now the house band's lead guitar, the sweet and fuzz leads and the fuzz viola, 30 of 30 sampled solos, played
+  them straight; only the two leads the sampler plays were bent, on its pitch wheel). Rendered and read: the fuzz lead's bent peak
+  stands 1.35 semitones under its note 50 ms after it is struck (1.26 written) and is on it 0.15 s after; its vibrato swings 5.5 times
+  a second as written. Everything without bends is written byte for byte as before.
 - A rise develops the motif as it climbs: in sequence with its answer, then its head twice a bar, then its head at double speed
   near the arrival. 150 of 221 sampled rises develop (5.5 statements of the motif a rise, 2.5 before); the rest are written as
   before.
