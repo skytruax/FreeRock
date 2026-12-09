@@ -336,8 +336,10 @@ Warcraft and Knight Rock are written by the composer (`studio/compose/`, run by 
 writes the material first: a motif, two themes whose long notes sit on their chords, the line under
 each, and a riff or a figure with a bass on the kick. Then it writes the form, and only then chooses
 the players from the song's own instruments. `orchestra.py` plans the families, and its older writer
-still writes on request (`FREEROCK_COMPOSER=take`). `house.py` writes the House tracks: grooves,
-chords, plucks, risers and drops.
+still writes on request (`FREEROCK_COMPOSER=take`). Since 9 December 2026 House has been written by its
+own composer (`studio/compose/house/`, run by `club.py`) in the same order: its hook, the groove and the
+chords under the hook, then the arc of the song, then the act's players. `house.py` plans the House
+families, and its older writer is kept for comparison (`FREEROCK_HOUSE_COMPOSER=old`).
 
 **2. Play.** Every part is performed by recorded instruments. The orchestra is MuseScore Studio
 with Muse Sounds: 117 recorded instruments covering strings, brass, woodwinds, choir, harp,

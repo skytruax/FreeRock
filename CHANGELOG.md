@@ -3,6 +3,22 @@
 Newest first. Words in quotation marks are what was said while listening or playing, as typed or
 dictated, where it drove the change.
 
+## 2026-12-09: House starts over
+
+- **"sounds better house still sucks"**: House is written afresh by a composer of its own (`studio/compose/house/`), as Knight Rock
+  and Warcraft were on 4 December. The hook comes first (two bars, sung, a riff of the chord's notes, or a hard song's riff in its
+  family's way, every note on a beat or longer than an eighth a note of its chord), said as an eight-bar phrase that comes round as
+  the same notes (A A' A B, its development in the second half of the song); then the groove as one, the bass never striking with the
+  kick and leading into each new root, and the pad, the stabs or an arpeggio under the hook; then one arc over the family's own
+  sections to the last drop (a layer more every eight bars, a breakdown with no kick, every part turning at least every eight bars,
+  the layers leaving in reverse at the close); then the act's own players, each line written in its reach. Measured on twenty dark
+  families against the writer before it: the lead's strong notes on their chords in every part of the story (the old writer's drops
+  41 to 100%), the bass struck with the kick never (the old writer's 44 strokes in a hundred kicks in the middle, up to 94), no part
+  playing the same bar more than 15 bars running (the old writer's 38 in the middle, up to 60), and the busiest eight bars in the last
+  drop in all twenty. None of it has been heard yet.
+- Songs already made are unchanged: the composer writes first drafts only (`club.write`). A sheet says which writer wrote it
+  (`about["writer"]`), and `FREEROCK_HOUSE_COMPOSER=old` writes with the writer before it, for a comparison.
+
 ## 2026-12-04: a song is played whole
 
 - **"the music sounds really terrible, i think we need to do an overhaul on how we do taste and judgement, the new arrangements feel

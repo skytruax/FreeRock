@@ -3,7 +3,8 @@
 How FreeRock's studio writes, plays, mixes and checks its music, and how to make more of it.
 Written from the code as it stood on 2026-11-17. Read the README first. Since 2026-12-04 Warcraft and
 Knight Rock are written by the composer, whose rules come first below; sections 2 to 4, and the dated
-notes in them, are the writer before it.
+notes in them, are the writer before it. Since 2026-12-09 House is written by a composer of its own,
+whose rules follow; section 5 is the House writer before it.
 `docs/signals-and-channels.md` says how the game moves each channel, and `docs/places.md` what
 plays where.
 
@@ -119,6 +120,132 @@ sample of every style, meter, dark mode and length of theme.
 - a harmonica's solo as a harp player plays it (4.10; the composer's solos are the lead guitar's);
 - the war drums' ensembles, the cymbal swells, the gongs and the Muse percussion colors;
 - a second riff for the second theme.
+
+## House's composer (studio.compose.house, edition 1)
+
+House's first drafts are written by `studio/compose/house/` since 2026-12-09 ("sounds better house
+still sucks", of the House the old writer had made). `club.write` writes with it (`club.HOUSE_COMPOSER`
+is `compose`); `FREEROCK_HOUSE_COMPOSER=old` in the environment writes with the writer before it,
+`house.Take`, as section 5 describes it, for a comparison. A sheet says which writer and which edition
+wrote it (`about["writer"]`). Both writers keep the plan as it is: each family's key, tempo, chord
+loop, kick, sections and palette, and the act that plays each take (`club.act_of`). The composer hands
+the desk what the old writer's notes were taken down as (`Song.heard`, a `club.Heard`, with the take's
+sections, seed, meta and frames), so everything after the writing, the act's sounds, the mix, the
+levels and the bucket, is as it was. It works in this order: the material first, then the arc, then
+the playing.
+
+**The rule.** A note of a hook on a beat, or longer than an eighth, is a note of the chord of its
+bar. Any other note may be off the chord only as a passing note (reached by step and left by step the
+same way, between notes of the chord) or a neighbor (a step away and straight back), and no longer
+than an eighth. Between two notes in a row there is no tritone, no augmented second, no seventh and
+nothing wider than an octave, and no note is held over a change of chord (`material.faults`).
+
+**The hook** (`material.py`) is two bars (four, in some takes, over a loop that changes chord every
+bar), made in one of three manners:
+
+- sung: a call (a bar with a note off the beat held over the next one) and a landing (a bar that
+  comes to a long note), its notes found one by one under the rule, with one leap or a syncopation of
+  its own and one high point;
+- a riff: a cell of three or four notes of the chord said over a three-three-two again and again,
+  spelled on each chord's own notes, so that it keeps its shape as an arpeggiated house hook does;
+- a hard song's riff in its family's way (`house.HOOKS_OF`: hammered, a line, a glide, a call and its
+  answer, a power riff, a toll, an odd cell), its rhythm from the old writer's tables, its notes found
+  under the rule, the note it hammers between E flat 3 and D4.
+
+Of what comes out, the hook kept is the one nearest, on paper, a hook that stays in the head
+(`catchy`): three to six pitches, one leap, one high point that is not its first note, mostly steps,
+its second bar beginning as its first did, a landing on a long root, third or fifth. A family's later
+takes never have an earlier take's hook.
+
+**The answer** keeps the hook's first half and comes down to a long note on the root of its chord.
+**The development** says the call again a third higher, to a high point over the hook's own: what the
+second half of a song says in the hook's place, the hook developed and not a new tune. **The phrase**
+is eight bars: the hook, the hook over the next chords, the hook again and the answer (A A' A B), or A
+B where the hook is four bars; from the breakdown on, A A' V B. Over other chords a statement keeps
+its rhythm and as many of its notes as the rule lets it, held where it is or moved with the root,
+whichever keeps more (a riff's cell is spelled on those chords). Every section starts at the top of
+the loop, so a phrase is the same notes wherever it comes: a riff is a loop.
+
+**The groove** (`groove.py`) is the family's own kick, the backbeat on two and four (on three at
+half time), hats that breathe with the section (eighths in the open, the take's figure in a build, its
+sixteenths only at a drop, nothing in a breakdown) and the place's percussion taking turns. The bass
+never strikes where the kick does: its figure (the place's way: off the beat, rolling, driving,
+syncopated, three-three-two, long, dub) is laid against the kick on each bar's root, with a second
+figure for the second half of a long part, and where the next bar has another root its last note
+leads into it by a step, or from the fifth under it.
+
+**The turn.** Every eighth bar of a groove turns: the kick leaves its last beat (its half bar every
+sixteenth, and where it has nothing in its last beat), the backbeat gives its last beat to a fill (a
+snare's run, three toms, or the clap rolled), the hats and the percussion leave the half bar and an
+open hat lifts into the next eight, the chords leave their last strokes, and the bass's last notes go
+to the fifth. No part plays the same bar for more than sixteen bars running.
+
+**The harmony** (`harmony.py`) lies under the hook while the hook sounds: a chord's top note is under
+the lowest note the hook has while the chord is held, voiced to move as little as it can from the
+chord before, and keeping its third where it has fewer notes than the chord. The pad holds each chord
+of the loop (a hard song's is a drone, the root and its fifth). A take has stabs or an arpeggio, not
+both. The arpeggio, where the hook is sung and the chords' instrument is not a stab, is a steady
+figure in its own band an octave under the hook, answering it by playing softer under its notes and
+leaning out in its rests. The stabs strike a figure of their own off the beat, the one that shares
+fewest strokes with the bass's. A dub chord (`club.THIRDS`) is voiced as its triad, with its third,
+so the desk moves none of its notes. There are two exceptions to "under the hook": a tune an act
+sings in the bass's own register (a contrabass flute, under E3) has the chords over it, as strings
+over a cello's tune; and where a hard song's riff rests, its stabs answer it in their own register, up
+to C4.
+
+**The arc** (`arrange.Song.plan`) is one curve over the family's own sections, rising to one moment,
+the last drop:
+
+| Section | What happens |
+|---|---|
+| open | the groove set: the kick and the hats, the bass from the half, filtered (an inn's, a camp's or a night's: the pad, then the chords) |
+| theme | the build: a layer more every eight bars, the backbeat first, then the chords, the hook in the soft voice and the pad in the take's own order, the percussion with the last; the filters opening |
+| rise | a breakdown before the drop (no kick: the pad, the hook, the chords filtered, a held bass), then the build: a roll doubling up to the drop, a riser, the bass in eighths on the root, the chords rolling in, the last beat empty. A hard song's rise is all build: the floor tom coming nearer and half a bar of nothing |
+| moment | the drop: everything; the second synth joins at its half (from its ninth bar in a later drop), the percussion takes turns by eights, and the last drop adds a ride; a drop of 32 bars or more drops out for a bar before its last eight |
+| theme (breakdown) | no kick: the pad and the hook's development alone, the chords from its half, the bass held under its last eight bars |
+| close | the layers leave in the reverse of the order they came in, the kick last |
+
+A theme that leads straight into a drop (the forms with no rise) builds over its last four bars as a
+rise does. A fight (battle, boss, battleground) does not break down: its second theme is the floor,
+the kick, the bass, the hats and the hook's development in the soft voice. A calm song (an inn, a
+camp, a night) has no roll, no riser that blares, no second synth over its tune and no ride; its pad
+begins it and leaves last. The first drop stands under the last in every kind of song (in walking
+music its energy is 0.76 to 0.82 against 0.92 to 1.0).
+
+**The players** (`arrange.Song.cast`) are the act's own instruments (`club.ACTS`; House's own act's
+are the palette's): the big lead of the drops; the soft lead of the themes, the breakdowns and the
+rises; the second synth that joins the drops an octave over the hook (under it where over would pass
+C6, never on the hook's own notes); the chords' instrument; the bass; the pad. Every line is written
+in its player's range, whole: a phrase of the hook is moved by whole octaves where its player does
+not reach it (a statement at a time before a phrase is moved two octaves; a statement no octave holds
+is not played), and the chords and the pad are voiced inside the instrument's reach. Nothing is folded
+or swapped after it is written (`club.reached` leaves every note where it is). A hard song keeps what
+was decided for it: its lead's middle under E4, its chords a root and its fifth, nothing sweet struck.
+
+**Playing.** How hard a note is follows its section's energy and its part's role; the hook swells to
+its high point in each statement and to its third statement in each phrase; the drums lean on the
+off-beat; the pad swells through each phrase. How bright each part is, its low-pass at the desk, opens
+across a build and a rise, stands open at a drop (breathing on a block's last bar), is shut in a
+breakdown and closes through the close. The desk then plays the sheet as before (5.7), the lead's
+strokes nearly even (`club.HAMMERED`), since its accents are written.
+
+Every draw is a `random.Random` of the take's own, named for what it decides (`material.stream`), so
+the same family and take always write the same sheet. `tests/test_compose_house.py` holds these rules
+over a sample of every dark mode, kind of hook and length of chord, and writes every planned dark
+family. Measured on twenty dark families' first takes against the old writer: the lead's strong notes
+on their chords in every part of the story (the old writer's drops 41 to 100%, about 80 in the
+middle), the bass struck with the kick never (the old writer's 44 strokes in a hundred kicks in the
+middle, up to 94), no part playing the same bar more than 15 bars running (the old writer's 38 in the
+middle, up to 60), and the busiest eight bars in the last drop in all twenty (the old writer's in
+nineteen).
+
+**Not yet in the House composer:**
+
+- a line of its own for the second synth (it doubles the hook an octave away);
+- an arpeggio that answers the hook in rhythm (it answers by how hard it plays);
+- grooves of its own (the hats and the percussion are the old writer's figures, laid by these rules);
+- songs of about eight minutes (the families' sections are kept: most songs run four and a half to five);
+- a reading of the light families, which it writes and nobody has read.
 
 ---
 
@@ -2036,7 +2163,11 @@ last one's instruments counts up to `SOUNDS_ALIKE` (0.6) against itself, the one
 (`forever.js` `_soundsAlike`), beside what leads it (`LED_ALIKE`). It takes each channel of a song from any take of its family, as it always has, but from takes
 of one band (a piece's `band`, `studio.band_of`): a doom band's guitars are not laid over the house kit's drums.
 
-## 5. House
+## 5. House, as the old writer has it (FREEROCK_HOUSE_COMPOSER=old)
+
+Since 2026-12-09 House is written by its own composer (above); this section is the writer before it,
+`house.Take`, which `club.write` still writes with where `FREEROCK_HOUSE_COMPOSER=old` is set. The plan
+of families, loops and palettes (5.1, 5.6) and the desk (5.7) are both writers'.
 
 `house.py` writes the notes as calls to the studio's own synthesiser; `club.py` takes those calls
 down and plays them on real instruments in REAPER (5.7).
