@@ -3,6 +3,20 @@
 Newest first. Words in quotation marks are what was said while listening or playing, as typed or
 dictated, where it drove the change.
 
+## 2026-12-09: old songs reworked
+
+- **"just keep making 4 new songs for every old one you iterate, with the new composer rules"**: an old song can be reworked by the
+  composers' rules (`studio/rework.py`, through `tools/revise.py --recipe ../tools/rework.py --later`). Its two tunes (a House song:
+  its hook) are read from its own sheet as the old writer wrote them, its humanized timing and ornaments taken back out, then put
+  right by the composer's rule, one note at a time, the rhythm never touched: strong and long notes onto the chord first, then quick
+  notes that neither pass nor turn, then a note said three times running. Everything else (the riff or figures, the bass, the lines
+  under the tunes, the drums, the arc and the players) is written anew around them by the composer of today. Its family, title and take
+  stay; the take before is kept, and `--back` puts it back. Over 80 sampled old songs a rework moves a median 23% of a Knight Rock or
+  Warcraft song's tune notes (10 to 12% of a House hook). None has been heard yet.
+- `tools/rework_next.py` says which old songs to rework first: those in the player on the evening of 24 November, then the most heard,
+  a family's second take after every family's first, in the dark modes and the meters new songs are written in; `--check` reworks each
+  on paper.
+
 ## 2026-12-09: the composer's second edition
 
 - **"real music, with stories, that rise and come to a moment"**: Knight Rock's and Warcraft's composer is in its second edition
@@ -18,7 +32,7 @@ dictated, where it drove the change.
 - A lead MuseScore plays bends: its recording carries the solo's bends and vibrato as a pitch envelope in the REAPER project, through
   élastique Pro (until now the house band's lead guitar, the sweet and fuzz leads and the fuzz viola, 30 of 30 sampled solos, played
   them straight; only the two leads the sampler plays were bent, on its pitch wheel). Rendered and read: the fuzz lead's bent peak
-  stands 1.35 semitones under its note 50 ms after it is struck (1.26 written) and is on it 0.15 s after; its vibrato swings 5.5 times
+  stands 1.27 semitones under its note 50 ms after it is struck (1.26 written) and is on it 0.15 s after; its vibrato swings 5.5 times
   a second as written. Everything without bends is written byte for byte as before.
 - A rise develops the motif as it climbs: in sequence with its answer, then its head twice a bar, then its head at double speed
   near the arrival. 150 of 221 sampled rises develop (5.5 statements of the motif a rise, 2.5 before); the rest are written as

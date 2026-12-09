@@ -297,6 +297,51 @@ nineteen).
 - songs of about eight minutes (the families' sections are kept: most songs run four and a half to five);
 - a reading of the light families, which it writes and nobody has read.
 
+## Old songs reworked (2026-12-09)
+
+The owner, on 9 December: "just keep making 4 new songs for every old one you iterate, with the new
+composer rules". The old writer's songs have rested since 4 December ("new fixed songs, so fix them
+or delete them"), and one comes back only reworked, one for every four new songs made.
+
+**What a rework keeps.** The family (its key, tempo, meter, changes and sections: a take whose family
+the plan has changed since is refused), the take, its title, and its two tunes (a House song: its
+hook), read from its own sheet (`studio/rework.py`, `read_theme`). Each tune is read where it is
+first said plainly: its singer is the lead with the most notes there. What the old writer added is
+taken back out: the humanized starts go back to the sixteenths, the let-go becomes legato, the band's
+answering runs come out, the breaths are joined, and a note moved an octave for its player's range
+goes back where the other octave was in reach. On the sheets the old writer writes now, the reading is
+its own tune note for note; on 247 staged orchestra sheets the tune read from its first statement is
+the one two other players sing in its third.
+
+**What a rework mends.** The tune is put right by the composer's rule (`put_right`; House by its hook
+rule), one note at a time and never its rhythm: first a strong or long note off the chord, then a
+quick note that neither passes nor turns, then a note said three times running. Each fault moves one
+note, chosen for the fewest faults left near it, the fewest notes moved, the shortest move, the line's
+rises and falls kept, no leap over a sixth, no tritone or augmented second. Every move is written in
+the sheet's history; a fault it cannot mend (a leap not left by step, a note out of range) is said.
+Over 80 sampled old songs a rework moves a median 23% of a Knight Rock or Warcraft tune's notes
+(quartiles 17 to 31%, at most 50%), and 10 to 12% of a House hook's.
+
+**What a rework writes anew.** Everything else, by the composer of the day: the riff or the figures,
+the bass, the lines under the tunes (written against the old tunes), the drums, the arc and the
+players. The motif is the old tune's first unit, and a band's second riff is drawn for the old tunes
+(busier under the broader, an octave up where the second lies higher). The sheet says
+`about["writer"]` = the composer, its edition, and `rework`: the revision that reworked it.
+
+**How it is done.** `tools/revise.py <style>/<family>/<take> --recipe ../tools/rework.py --why "..."
+--later` writes the rework as the sheet's next revision and keeps the take before it; a lane then
+lists that take (a take listed again on purpose: its sheet is performed as revised), and once its
+recordings are newer than the rework it may come back into the player. `revise.py --back` puts the
+take before it back. `tools/rework_next.py` says which to rework first: the songs in the player on the
+evening of 24 November, then the most heard, a family's second take after every family's first, in
+the dark modes and the meters a new song is written in (`--any-mode` for the others, `--check` to
+rework each on paper).
+
+**Not yet:** an appoggiatura is mended as a note off the chord; the old tunes' leaps, octave leaps and
+tritones stay; no breaths are added; a band's bent notes are read as played; the rises and the close
+are built from units the old writer did not write as periods; about one House riff in sixty is too
+wide to rework; and none has been heard.
+
 ---
 
 ## 0. The music sheet: the golden rule

@@ -482,6 +482,13 @@ its take of before; a rise of a tenth in both scores used to keep it, and no sco
 Rock song in 4/4, a new Warcraft song in 4/4, 6/8 or 3/4, both in minor, dorian or phrygian), and
 `tools/cycle.py` keeps the round's books. Neither puts a song in the player.
 
+An old song is reworked by the composers' rules with `tools/rework.py`, a recipe for `revise.py`
+(`--recipe ../tools/rework.py --later`): its tunes, or a House song's hook, are read from its own
+sheet and put right by the composer's rule, and everything else is written anew around them; the take
+before is kept, and `--back` puts it back. `tools/rework_next.py` says which old songs to rework first
+(those in the player on the evening of 24 November, then the most heard), and `--check` reworks each
+on paper.
+
 ## Commands
 
 **In the game:**
