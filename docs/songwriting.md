@@ -22,7 +22,7 @@ plays where.
 
 ---
 
-## The composer (studio.compose, edition 1)
+## The composer (studio.compose, edition 2)
 
 Warcraft's and Knight Rock's first drafts are written by `studio/compose/` (`build.write`, with
 `build.COMPOSER` set to `compose`). `FREEROCK_COMPOSER=take` in the environment writes with the old
@@ -31,6 +31,11 @@ writer and which edition wrote it (`about["writer"]`). Both writers use the same
 their keys, tempos, changes, parts, lengths and levels (2.2, 2.5). The composer writes in 4/4, 3/4 and
 6/8 only, and refuses a family in five or seven. It does the work in this order: the material first,
 then the form, then the players.
+
+Edition 2 (9 December) gave the orchestra's fights and heavy walks their war drums, the band's solo a
+second half that develops the tune, the rises a motif that develops as it climbs, a heavy band's second
+theme a riff of its own, and a borrowed name one instrument through a take. Songs written by edition 1
+(4 to 9 December) are played as they were written.
 
 **The material** (`material.py`, `accompany.py`, `song.Material`) is written in steps of the scale
 before any instrument is chosen.
@@ -55,8 +60,11 @@ before any instrument is chosen.
   and sixths at the cadences. It never crosses the tune, and never sits a second or a seventh from a
   note the tune holds.
 - **The accompaniment.** A heavy band has a riff: power chords on the root with air between them,
-  and a lick down the key's pentatonic into the next root, played plain under a theme. Anyone else
-  has the character's figure: arp, toll, pulse, hammer, gallop, strum, oompah or pattern.
+  and a lick down the key's pentatonic into the next root, played plain under a theme. The second
+  theme has a riff of its own, made of the same material: other strokes on the beat, busier under a
+  broad second theme and sparer under a busy one, another lick, and struck an octave up the neck where
+  the second theme lies higher. Anyone else has the character's figure: arp, toll, pulse, hammer,
+  gallop, strum, oompah or pattern.
 - **The bass** is written on the kick's strokes: the root on the bar, stepping into each new root,
   in the lowest octave of its range and never under E1.
 
@@ -71,9 +79,16 @@ family's own levels.
   singer, the figure or the riff played plain, the pad held, the drums light. When it returns it is
   enriched: a double in unison or an octave away, the line under it, a fuller groove and fills at
   the phrases' ends. An arrival is enriched from its first bar.
-- **A rise** says the motif in rising sequence over each run of one chord, and ends on a held chord
-  note. The drums move from the theme's groove to the moment's and roll. For its last beat or two
-  everything that has a pitch lets go, the kick too: a breath before the arrival.
+- **A rise develops the motif as it climbs.** First the motif and its answer as a pair, in sequence,
+  three steps up and one back, the motif's intervals bent to each chord and the answer walked into the
+  next pair. Then the motif's head alone, twice a bar, and nearer the arrival the head at double speed
+  (not over about 125 bpm, where it would be too quick to sing). Where it cannot climb further, it
+  shrinks to its last two notes, turning. Each part of the rise climbs its share of the room, a tenth
+  at most, under a ceiling that rises with it, and it ends on a held chord note. Where this does not
+  come out, or does not climb, the rise is written the edition 1 way: the motif in rising sequence
+  over each run of one chord. Of 221 rises sampled, 150 develop. The drums move from the theme's groove
+  to the moment's and roll. For its last beat or two everything that has a pitch lets go, the kick too:
+  a breath before the arrival.
 - **The valley** is one player humming the theme (its quick notes taken up into the long ones), with
   its lowest note at E3 or over where a player can, else at C3. Once the theme has been heard, it is
   not the player who first stated it. Under it is a drone: the key note and its fifth (or the key
@@ -86,8 +101,14 @@ family's own levels.
 - **The summit** is the tune by everyone, each player in one of five roles: the tune (a singer and
   its doubles, in unison and octaves), the line under it, the harmony (the pad, voiced under the
   tune or a third clear over a low one), the bass, and the drums. A band's summit begins with its
-  lead guitar's solo on the tune, embellished with filled thirds and turns on the weak beats, its
-  second half an octave up where the guitar reaches.
+  lead guitar's solo (`solo.py`). Its first half sings the tune: every note on a strong beat and every
+  note longer than a beat stays the tune's own, and the weak eighths run along the key's minor
+  pentatonic, through the blue note between the fourth and the fifth, or turn about a note. Its second
+  half develops it: the motif an octave up as a call, a repeated-note answer, the answer moved up a
+  chord note at a time, a run to the peak, and the peak (the key note, or the last chord's highest
+  note) held with a vibrato that widens. Held chord notes are bent up from a whole tone under, written
+  as the sheet's `bend` marks. Where the band has a second singer for the tune, it plays a third under
+  the solo, or a sixth under where it cannot reach the third, its strong-beat notes on the chord.
 - **The close** plays the ground once more, softening. It brings a phrase of the motif home to the
   key note, its last unit on the key's own chord. Half of the light wandering and night songs end on
   the fifth instead. The last note is held over the band's last stroke, then silence.
@@ -100,12 +121,27 @@ family's own levels.
 - The pad is never a singer's instrument. The line under a tune is played in the tenor. The bass is
   an instrument that reaches the bass's register.
 - A band's or a company's own instruments are chosen among, with their own ranges. A borrowed song
-  sings on the band's singers and strums on its strummers. Nothing is given over or moved into range
+  sings on the band's singers and strums on its strummers, each written name drawn once for the take,
+  so that it is one instrument all the way through. Nothing is given over or moved into range
   after it is written, so `build.write` skips the band step (`given`, `borrow`) and the old writer's
   mends of the first draft (`lift_low_tune`, `fiddle_turn`) for the composer.
 
 **The rhythm section** (`drums.py`) plays the character's grooves (`orchestra.GROOVES`), one for
-each theme, laid with the form, and the bass strikes with the kick. **Playing:** each note is as hard
+each theme, laid with the form, and the bass strikes with the kick.
+
+**The war drums** (`battery.py`) play in the orchestra's fights (battle, boss, storm, battleground)
+and its heavy walks (wander, weight 0.8 and over); a band keeps its kit, and the town, night, camp,
+inn and depths have none. They are an ensemble on an ostinato of the take's own: the biggest drum on
+the bar, the next on the other strong beats, a smaller drum's pickup into the bar line, and between
+them, softly, every eighth or two quick strokes before each beat. In a fight's opening every drum
+strikes at once and the low drums carry on. Under a theme said plainly the low drums play alone;
+enriched, the whole ostinato; under the second theme, the frame drums. Up a rise they come in low,
+grow to the whole ostinato and end on a roll of seven strokes a second or more through the breath.
+At the arrival and the summit every drum strikes on the bar, a cymbal swells into the first beat and
+the deep stroke falls on it; the heaviest summits add a gong, or a tam-tam in grim music. A fill ends
+each phrase. They rest in the valley and fall away in the close. Where they play, the orchestra's own
+low drums leave the low end to them, and the timpani only mark the bar, a third or more under the
+tune. **Playing:** each note is as hard
 as its section's level (0.18 + 0.74 × level), with the role's own lift (the tune +0.06, the pad −0.16,
 the drone −0.2) and its phrase's shape. The pads swell through each phrase. The old writer's pedals
 and breaths are given by role. The desk then stacks on the sheet as before ("What the desk stacks on",
@@ -118,8 +154,15 @@ sample of every style, meter, dark mode and length of theme.
 **Not yet in the composer:**
 
 - a harmonica's solo as a harp player plays it (4.10; the composer's solos are the lead guitar's);
-- the war drums' ensembles, the cymbal swells, the gongs and the Muse percussion colors;
-- a second riff for the second theme.
+- the Muse percussion colors (mark tree, field drum, taiko, cymbal roll);
+- more than one war-drum pattern in a take;
+- the bends heard on most bands: the `bend` marks become pitch-wheel moves only for a part the
+  sampler plays (the garage band's hollow lead, the skald band's erhu). MuseScore's leads are laid in
+  as recordings, and their marks are dropped without a word (`desk.track`);
+- a rise for every family: about a third still fall back to the edition 1 rise, a long rise can
+  hammer one interval, and its high point can come a few bars before the arrival;
+- a twin for most house-band solos (the twin comes only from a band's second singer for the tune);
+- one crash at an arrival: the kit's crash is written twice at many of them.
 
 ## House's composer (studio.compose.house, edition 1)
 

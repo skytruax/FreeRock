@@ -3,6 +3,28 @@
 Newest first. Words in quotation marks are what was said while listening or playing, as typed or
 dictated, where it drove the change.
 
+## 2026-12-09: the composer's second edition
+
+- **"real music, with stories, that rise and come to a moment"**: Knight Rock's and Warcraft's composer is in its second edition
+  (`studio/compose/`, edition 2). The orchestra's fights and heavy walks have war drums: low under a plain theme, the whole ensemble
+  when it returns, building up each rise to a roll through the breath, every drum on the bar at the arrival and the summit with a
+  cymbal swell, the deep stroke and, in the heaviest, a gong; resting in the valley. Where they play, the orchestra's own low drums
+  leave room and the timpani stay a third under the tune (timpani strokes at or over the tune at the moments: 88 of 3,432 before,
+  none after, over 73 sampled takes).
+- A band's guitar solo sings the tune, its strong-beat notes unchanged, with pentatonic and blue-note passing notes on the weak
+  eighths, then develops it: a call an octave up, a repeated-note answer, the answer moved up, a run to the peak, and the peak held
+  with vibrato. A second singer for the tune harmonizes it in thirds or sixths. Of 86 Knight Rock families, 81 now develop their
+  solo (none before). Bends are written on held chord notes, but are heard only on the two leads the sampler plays: MuseScore's leads
+  drop them.
+- A rise develops the motif as it climbs: in sequence with its answer, then its head twice a bar, then its head at double speed
+  near the arrival. 150 of 221 sampled rises develop (5.5 statements of the motif a rise, 2.5 before); the rest are written as
+  before.
+- A heavy band's second theme has a riff of its own: other strokes on the beat, busier or sparer than the first, an octave up where
+  the theme lies higher (the two themes' riffs differ in rhythm in 76 of 82 takes, 15 before).
+- A borrowed name is one instrument through a take (in 56 of 111 sampled borrowed takes, one name had come out as two or more).
+- Songs already made are unchanged: the composer writes first drafts only, and a sheet says which edition wrote it
+  (`about["writer"]`).
+
 ## 2026-12-09: House starts over
 
 - **"sounds better house still sucks"**: House is written afresh by a composer of its own (`studio/compose/house/`), as Knight Rock
