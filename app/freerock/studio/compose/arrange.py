@@ -15,8 +15,9 @@ The material (`song.Material`) and the cast (`cast.Cast`) come first; this lays 
   drums going over from the theme's groove to the moment's and rolling into what comes; its last beat is a breath.
 - The SUMMIT is the tune in full by the full forces, each player in one of five roles: the tune (a singer and its
   doubles, in unison and octaves), the line under it, the harmony (the pad, voiced under the tune), the bass, the drums.
-  A band's summit begins with its lead guitar singing the tune, embellished (`material.embellished`), its second half
-  climbing an octave where the guitar reaches it, and then the tune again by the band.
+  A band's summit begins with its lead guitar's solo (`solo`): the tune sung, embellished on the pentatonic, then
+  developed (the call, a repeated-note answer, the climb, the peak held with vibrato, its held notes bent), the twin
+  harmonising it where the band has one; and then the tune again by the band.
 - A CLOSE plays the ground once more, softening, and brings a phrase of the motif home to the key note (or to its fifth,
   where the character leaves things open), held over the band's last stroke; then silence.
 
@@ -33,7 +34,7 @@ import statistics
 from ..orchestra import CHANNELS, DESKS, FIGHTS, INSTRUMENTS, REEDS, Family, Take
 from ..score import Note, Voice
 from ..theory import Chord, Key
-from . import accompany, battery as war, drums as kit
+from . import accompany, battery as war, drums as kit, solo as rock
 from . import material
 from .cast import Cast, Player, reach
 from .song import Material, stream
@@ -44,7 +45,7 @@ from .song import Material, stream
 EDITION = 2
 THEMATIC = ("first", "second", "arrival", "valley", "summit")
 # How hard each role plays, over or under what the section's energy says.
-ROLE = {"tune": 0.06, "solo": 0.08, "double": -0.04, "counter": -0.1, "pad": -0.16, "figure": -0.08, "riff": 0.0, "bass": -0.02,
+ROLE = {"tune": 0.06, "solo": 0.08, "double": -0.04, "twin": -0.04, "counter": -0.1, "pad": -0.16, "figure": -0.08, "riff": 0.0, "bass": -0.02,
         "alone": 0.0, "echo": -0.04, "drone": -0.2}
 # Where the valley's drone lies: its key note no lower than A1, its fifth no higher than A3 (the old writer's valley drone,
 # held low: test_studio's test_a_valleys_drone_is_held_low_and_not_by_a_reed). And the valley's tune is hummed with its
@@ -83,6 +84,7 @@ class Song:
         self.heavy = ch.weight >= 0.8
         self.fight = ch.role in FIGHTS
         self.soloed = False
+        self.solos: list[tuple[float, str]] = []         # (where each solo begins, and whether it was developed or only sung)
         self.solo_key: Key | None = None
         self.solo_bars = 0
         beat_s = 60.0 / fam.bpm
@@ -263,7 +265,7 @@ class Song:
                 pass
             elif sings == "solo" or (like == "summit" and ch.band and self.cast.lead_guitar is not None and count == 0
                                      and len(self.statements(section.bars)) > 1):
-                self.solo(theme, tune, at, key, chords_here, energy, whole)
+                self.solo(theme, tune, at, key, chords_here, energy, whole, whose)
             elif sings == "call":
                 self.call(theme, tune, at, key, chords_here, energy, whose, whole)
             elif stage == "valley":
@@ -376,18 +378,40 @@ class Song:
                   floor=floor)
         self.heard.add(whose)
 
-    def solo(self, theme, tune, at, key, chords, energy, whole: bool) -> None:
-        """A band's solo: its lead guitar sings the tune embellished, and where the tune is said whole, its second half
-        once more an octave higher, where the guitar reaches it."""
+    def solo(self, theme, tune, at, key, chords, energy, whole: bool, whose: str = "first") -> None:
+        """A band's solo (`solo`): its lead guitar sings the tune, embellished on the pentatonic, then develops it (the
+        call, a repeated-note answer, the climb, the peak held with vibrato), its held notes bent as the sheet's "bend"
+        marks where the guitar is an electric one; the twin, where the band has a second singer of the tune, harmonises it
+        in thirds or sixths from the same notes. Where no such solo comes out over these chords, the tune embellished as a
+        singer would, its second half an octave up where the guitar reaches it."""
         guitar = self.cast.lead_guitar or self.cast.tune["first"]
         rng = stream(self.fam, self.take, "solo %g" % at)
-        sung = material.embellished(rng, tune, chords, self.beats, self.made.scale, self.fam.metre)
         player = Player("solo", guitar.written, guitar.played, guitar.inst, None)
-        steps = [note[2] for note in sung]
-        base = self.base_in(player, key, steps, self.cast.tune["first"].base)
+        base = self.base_in(player, key, [note[2] for note in tune], self.cast.tune["first"].base)
+        louder = (lambda beat: min(energy(beat) + 0.05, 1.0))  # noqa: E731
+        if base is not None:
+            made = rock.write(rng, theme, tune, whole, chords, key, base, self.beats, self.fam.metre, self.fam.bpm,
+                              player.inst.low + 1, player.inst.high - 2)
+            if made.vibrato is not None and not rock.faults(made.notes, chords, key, self.beats, self.fam.metre):
+                self.play("lead", player, made.notes, at, louder, tag=" solo", role="solo")
+                if player.inst.wired:
+                    self.voices["lead"][player.played + " solo"].mark(
+                        "bend", rock.marks(made, at, {round(start, 4): length for start, length, _, _ in made.notes}, self.fam.bpm))
+                double = self.cast.double.get(whose)
+                if double is not None and double.played != guitar.played:
+                    twin = rock.twin(made, chords, key, self.beats, self.fam.metre, double.inst.low + 1, double.inst.high - 1)
+                    if twin:
+                        self.play("lead", Player("twin", double.written, double.played, double.inst), twin, at, louder, tag=" twin",
+                                  role="twin")
+                self.soloed = True
+                self.solo_key = key
+                self.solos.append((at, "developed"))
+                return
+        sung = material.embellished(rng, tune, chords, self.beats, self.made.scale, self.fam.metre)
+        base = self.base_in(player, key, [note[2] for note in sung], self.cast.tune["first"].base)
         if base is None:
             return
-        louder = (lambda beat: min(energy(beat) + 0.05, 1.0))  # noqa: E731
+        self.solos.append((at, "sung"))
         half = theme.length / 2.0
         first_half = [note for note in sung if note[0] < half - 1e-6] if whole else sung
         self.sing("lead", player, first_half, at, key, chords, louder, tag=" solo", role="solo", base=base)
@@ -399,6 +423,22 @@ class Song:
             self.sing("lead", player, second, at, key, chords, louder, tag=" solo", role="solo", base=base + lift)
         self.soloed = True
         self.solo_key = key
+
+    def play(self, channel: str, player: Player, notes: list, at: float, energy, tag: str = "", role: str = "") -> None:
+        """A line already in pitches (a solo, its twin) for a player from beat `at`: each note as hard as `energy` (a function
+        of the beat) says, shaped by its phrase (louder to its high point), the line's own weights for its accents."""
+        if not notes:
+            return
+        voice = self.voice(channel, player, tag, role)
+        top, bottom = max(note[2] for note in notes), min(note[2] for note in notes)
+        lift = ROLE.get(role or player.role, 0.0)
+        ordered = sorted(notes)
+        for index, (start, length, pitch, weight) in enumerate(ordered):
+            after = ordered[index + 1] if index + 1 < len(ordered) else None
+            tied = after is not None and abs(after[0] - (start + length)) < 1e-6
+            phrase = 0.05 * (pitch - top) / max(top - bottom, 1)
+            loud = min(max(hard(energy(at + start)) + lift + phrase + (weight - 0.66) * 0.3, 0.05), 1.0)
+            self.put(voice, player.inst, at + start, length, pitch, loud, tied)
 
     def call(self, theme, tune, at, key, chords, energy, whose: str, whole: bool) -> None:
         """A riff song's verse: the singer calls a phrase of the theme (its motif and answer; its return and high point),
@@ -434,7 +474,7 @@ class Song:
             first, last = at - around, at + self.beats + around
         voices, under = [], []
         for (channel, name), role in self.roles.items():
-            if channel != "lead" or role not in ("tune", "solo", "echo", "double", "counter"):
+            if channel != "lead" or role not in ("tune", "solo", "echo", "double", "twin", "counter"):
                 continue
             pitches = [note.pitch for note in self.voices[channel][name].notes if note.start < last and note.start + note.length > first]
             if pitches:
@@ -546,7 +586,7 @@ class Song:
         """The pitches the tune's voices (its singer, its doubles, a solo) sound at any time from `at` for `length` beats."""
         out = []
         for (channel, name), role in self.roles.items():
-            if channel == "lead" and role in ("tune", "solo", "echo", "double"):
+            if channel == "lead" and role in ("tune", "solo", "echo", "double", "twin"):
                 out += [note.pitch for note in self.voices[channel][name].notes if note.start < at + length and note.start + note.length > at]
         return out
 
@@ -612,7 +652,7 @@ class Song:
         no room. On the strings each note goes to the section whose register it lies in (`desk`). False where nobody can
         hold it."""
         sung = [(self.voices[channel][name].instrument, note.pitch) for (channel, name), role in self.roles.items()
-                if channel == "lead" and role in ("tune", "solo", "echo", "double", "counter")
+                if channel == "lead" and role in ("tune", "solo", "echo", "double", "twin", "counter")
                 for note in self.voices[channel][name].notes
                 if any(note.start < at + length - 1e-6 and note.start + note.length > at + 1e-6 for at, length, _ in statements)]
         ceiling = min([DRONE[1]] + [pitch - 3 for _, pitch in sung])

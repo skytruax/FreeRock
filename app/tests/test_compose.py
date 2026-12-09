@@ -217,7 +217,7 @@ from freerock.studio.compose.cast import reach  # noqa: E402
 from freerock.studio.orchestra import KITS, REEDS, SETS, band_of  # noqa: E402
 
 TUNE_ROLES = ("tune", "solo", "echo")
-FIVE = {"tune": "tune", "solo": "tune", "echo": "tune", "double": "tune", "counter": "counter", "pad": "harmony", "figure": "harmony",
+FIVE = {"tune": "tune", "solo": "tune", "echo": "tune", "double": "tune", "twin": "tune", "counter": "counter", "pad": "harmony", "figure": "harmony",
         "riff": "harmony", "alone": "harmony", "drone": "harmony", "bass": "bass", "drums": "drums"}
 
 
@@ -255,7 +255,7 @@ def test_every_player_is_playable_and_every_note_in_its_range(songs):
 def test_no_note_of_a_line_is_moved_an_octave_by_itself(songs):
     """A line moves by octaves only as a whole phrase: inside a phrase (no breath of a beat), no move of an octave or more."""
     for fam, song in songs:
-        for channel, name, voice in voices_of(song, ("tune", "double", "counter", "solo", "echo")):
+        for channel, name, voice in voices_of(song, ("tune", "double", "counter", "solo", "echo", "twin")):
             notes = sorted(voice.notes, key=lambda note: note.start)
             for a, b in zip(notes, notes[1:]):
                 if b.start - (a.start + a.length) < 1.0:
@@ -526,6 +526,124 @@ def test_only_the_fights_and_the_heavy_walks_have_the_battery(songs, armed_songs
         assert has == (battery.armed(fam.character) is not None), fam.name
         if not has:
             assert song.battery is None
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# A band's solo (edition 2)
+# ---------------------------------------------------------------------------------------------------------------------
+from freerock.studio.compose import solo as rock  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def band_songs(planned):
+    """Every twelfth planned Knight Rock family, take 1, written whole."""
+    return [(fam, arrange.Song(fam, 1)) for fam in [fam for fam in planned if fam.character.style == "knight"][::12]]
+
+
+def solo_statements(song):
+    """Each solo as written: (its voice, where it begins, its section's key and the chords under it, its notes)."""
+    voice = next((song.voices[channel][name] for (channel, name), role in song.roles.items() if role == "solo"), None)
+    for at, how in song.solos:
+        if how != "developed":
+            continue
+        section, first, key, chords = next(each for each in song.spans if each[1] - EPS <= at < each[1] + each[0].bars * song.beats - EPS)
+        bar0 = int(round((at - first) / song.beats))
+        theme = song.made.theme(section.whose or "first")
+        whole = section.bars - bar0 >= song.fam.period
+        length = theme.length if whole else theme.length / 2
+        notes = sorted((note for note in voice.notes if at - EPS <= note.start < at + length - EPS), key=lambda note: note.start)
+        yield voice, at, key, chords[bar0:bar0 + int(length / song.beats + EPS)], notes, theme, whole
+
+
+def test_a_solo_sings_the_tune_then_climbs_to_its_peak_held_with_vibrato(band_songs):
+    """(2026-12-09: the composer's solos were the tune with turns and filled thirds, then an octave up: no rock vocabulary.)
+    A band's solo sings its tune first (on every strong beat the tune's own note), then develops it: an answer of a note
+    picked three times running or more, a climb, and at its end its peak: its highest note, on the last bar's first beat,
+    held two beats or more, with the vibrato drawn over it where the guitar is an electric one. Every note on a strong beat
+    or longer than a beat is on the chord, and the others pass or turn (`solo.faults`)."""
+    developed = 0
+    for fam, song in band_songs:
+        for voice, at, key, chords, notes, theme, whole in solo_statements(song):
+            developed += 1
+            assert notes and rock.faults([(note.start - at, note.length, note.pitch, 0.7) for note in notes], chords, key, song.beats,
+                                         fam.metre) == [], (fam.name, at)
+            if whole:
+                sung = {round(start, 4): step for start, _, step, _ in theme.notes if start < theme.length / 2 - EPS}
+                for note in notes:
+                    beat = round(note.start - at, 4)
+                    if beat in sung and material.strong(beat, song.beats, fam.metre):
+                        chord = chords[int(beat / song.beats + EPS)]
+                        assert note.pitch % 12 == key.pitch(sung[beat], 60, chord) % 12, (fam.name, at, beat)
+            peak = notes[-1]
+            assert peak.pitch == max(note.pitch for note in notes), (fam.name, at)
+            assert abs(peak.start - at - (len(chords) - 1) * song.beats) < EPS and peak.length >= 2.0 * 0.9, (fam.name, at)
+            runs, count = [], 1
+            for a, b in zip(notes, notes[1:]):
+                count = count + 1 if b.pitch == a.pitch else 1
+                runs.append(count)
+            assert max(runs, default=1) >= 3, (fam.name, at)
+            if reach(voice.instrument, voice.instrument).wired:
+                over = [value for beat, value in voice.effects.get("bend", []) if peak.start < beat < peak.start + peak.length]
+                assert sum(1 for value in over if value > 0.1) >= 3, (fam.name, at)
+    assert developed >= 0.8 * sum(1 for _, song in band_songs for _ in song.solos), developed
+
+
+def test_a_solos_bends_are_written_under_its_held_notes_of_the_chord(band_songs):
+    """A bend is the sheet's "bend" mark (the pitch wheel, semitones): let down a whole tone in the breath just before a note
+    and pushed back up onto it, the note held (a beat and a half or more) and of the chord, the pentatonic's note a whole
+    tone under it; nothing beyond the wheel's two semitones either way."""
+    bends = 0
+    for fam, song in band_songs:
+        for voice, at, key, chords, notes, theme, whole in solo_statements(song):
+            five, _ = rock.pentatonic(key)
+            marks = voice.effects.get("bend", [])
+            assert all(-2.0 <= value <= 2.0 for _, value in marks), fam.name
+            for beat, value in marks:
+                if value > -1.0 or not at - EPS <= beat < at + len(chords) * song.beats:
+                    continue
+                bends += 1
+                note = min(notes, key=lambda note: abs(note.start - beat))
+                assert 0 < note.start - beat <= 0.02 and note.length >= 1.25, (fam.name, beat)        # (as played: let go a little early)
+                chord = chords[int((note.start - at) / song.beats + EPS)]
+                assert note.pitch % 12 in rock.classes(key, chord) and (note.pitch - 2) % 12 in five, (fam.name, beat)
+    assert bends > 0
+
+
+def test_the_blue_note_passes_on_weak_beats_and_never_on_a_strong_one(band_songs):
+    weak = blue = 0
+    for fam, song in band_songs:
+        for voice, at, key, chords, notes, theme, whole in solo_statements(song):
+            for note in notes:
+                is_blue = (note.pitch - key.tonic) % 12 == 6
+                if material.strong(note.start - at, song.beats, fam.metre):
+                    chord = chords[int((note.start - at) / song.beats + EPS)]
+                    assert not is_blue or note.pitch % 12 in rock.classes(key, chord), (fam.name, note.start)
+                else:
+                    weak += 1
+                    blue += is_blue
+    assert blue >= 0.02 * weak, (blue, weak)
+
+
+def test_the_twin_harmonises_the_solo_in_thirds_or_sixths_under_it(band_songs):
+    """Where the band has a second singer for the tune, it harmonises the solo from the same notes: each of its notes begins
+    with one of the solo's, a third or a sixth under it (a fourth or a fifth where the chord asks), and on the chord on the
+    strong beats."""
+    twins = 0
+    for fam, song in band_songs:
+        twin = [song.voices[channel][name] for (channel, name), role in song.roles.items() if role == "twin"]
+        for voice, at, key, chords, notes, theme, whole in solo_statements(song):
+            starts = {round(note.start, 4): note for note in notes}
+            for each in twin:
+                for note in each.notes:
+                    if not at - EPS <= note.start < at + len(chords) * song.beats:
+                        continue
+                    twins += 1
+                    over = starts.get(round(note.start, 4))
+                    assert over is not None and over.pitch - note.pitch in (3, 4, 5, 7, 8, 9), (fam.name, note.start)
+                    if material.strong(note.start - at, song.beats, fam.metre):
+                        chord = chords[int((note.start - at) / song.beats + EPS)]
+                        assert note.pitch % 12 in rock.classes(key, chord), (fam.name, note.start)
+    assert twins > 0
 
 
 def test_every_planned_dark_family_writes_a_whole_take(planned):
