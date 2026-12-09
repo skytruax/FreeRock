@@ -47,8 +47,11 @@ def _sections(sheet) -> list[tuple[str, int, int]]:
 
 @pytest.fixture(scope="module")
 def sheets():
-    """The sample's sheets, written once: (family, the take as the writer has it, its sheet)."""
-    return [(house.family(name), house.Take(house.family(name), take), club.write(name, take)) for name, take in SAMPLE]
+    """The sample's sheets, written once by the writer these mends were made to (house.Take: FREEROCK_HOUSE_COMPOSER=old, as
+    the `old_house_writer` fixture has it): (family, the take as the writer has it, its sheet)."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("FREEROCK_HOUSE_COMPOSER", "old")
+        return [(house.family(name), house.Take(house.family(name), take), club.write(name, take)) for name, take in SAMPLE]
 
 
 def test_a_phrase_is_written_for_the_bars_it_is_laid_on():
@@ -126,7 +129,7 @@ def test_the_lead_is_on_its_chords_outside_the_drops_as_often_as_in_them(sheets)
             kind, 100 * outside[2] / outside[3], 100 * drops[2] / drops[3])
 
 
-def test_a_theme_laid_over_other_bars_is_a_problem_that_is_said(sheets):
+def test_a_theme_laid_over_other_bars_is_a_problem_that_is_said(sheets, old_house_writer):
     """(`house.measure` heard only whether the last drop was in the key, so nothing saw the fault.) The same lead with
     its themes' notes two bars late, each phrase over the chord after its own, as the writer laid them: said."""
     fam, _, sheet = next(each for each in sheets if house.LOOPS[each[0].loop][1] == 2 and len(set(house.LOOPS[each[0].loop][2])) == 4 and not each[0].hard)

@@ -58,13 +58,13 @@ NAME = "compose"
 # How much is going on through each part of the story, from its first bar to its last (0 to 1), by the kind of song.
 ARCS = {
     "walk": {"open": (0.25, 0.4), "build": (0.45, 0.72), "groove": (0.6, 0.75), "breakdown": (0.3, 0.45), "breath": (0.35, 0.42),
-             "floor": (0.62, 0.7), "rise down": (0.38, 0.42), "rise": (0.5, 0.97), "drop": (0.78, 0.84), "last": (0.92, 1.0), "close": (0.72, 0.15)},
+             "floor": (0.62, 0.7), "rise down": (0.38, 0.42), "rise": (0.5, 0.97), "drop": (0.76, 0.82), "last": (0.92, 1.0), "close": (0.72, 0.15)},
     "storm": {"open": (0.4, 0.55), "build": (0.6, 0.78), "groove": (0.66, 0.8), "breakdown": (0.34, 0.48), "breath": (0.38, 0.45),
-              "floor": (0.66, 0.74), "rise down": (0.42, 0.46), "rise": (0.55, 0.98), "drop": (0.8, 0.86), "last": (0.94, 1.0), "close": (0.8, 0.3)},
+              "floor": (0.66, 0.74), "rise down": (0.42, 0.46), "rise": (0.55, 0.98), "drop": (0.77, 0.83), "last": (0.94, 1.0), "close": (0.8, 0.3)},
     "fight": {"open": (0.6, 0.75), "build": (0.74, 0.85), "groove": (0.76, 0.86), "breakdown": (0.5, 0.6), "breath": (0.5, 0.55),
-              "floor": (0.66, 0.74), "rise down": (0.6, 0.62), "rise": (0.6, 1.0), "drop": (0.8, 0.86), "last": (0.95, 1.0), "close": (0.86, 0.5)},
+              "floor": (0.66, 0.74), "rise down": (0.6, 0.62), "rise": (0.6, 1.0), "drop": (0.78, 0.84), "last": (0.95, 1.0), "close": (0.86, 0.5)},
     "calm": {"open": (0.2, 0.34), "build": (0.38, 0.55), "groove": (0.45, 0.58), "breakdown": (0.28, 0.38), "breath": (0.3, 0.36),
-             "floor": (0.4, 0.5), "rise down": (0.34, 0.38), "rise": (0.42, 0.62), "drop": (0.6, 0.66), "last": (0.72, 0.8), "close": (0.55, 0.12)},
+             "floor": (0.4, 0.5), "rise down": (0.34, 0.38), "rise": (0.42, 0.62), "drop": (0.58, 0.64), "last": (0.72, 0.8), "close": (0.55, 0.12)},
 }
 # The layers, by channel.
 CHANNEL = {"big": "lead", "soft": "lead", "late": "lead", "stabs": "rhythm", "arp": "rhythm", "bass": "bass", "pad": "texture"}
@@ -296,7 +296,10 @@ class Song:
         self.layers()
 
     def down_bars(self, count: int) -> int:
-        """How many of a rise's first bars are a breakdown before its build: half of a rise of eight bars or more."""
+        """How many of a rise's first bars are a breakdown before its build: half of a rise of eight bars or more; none of
+        a hard song's, whose rise is the floor tom coming nearer all the way (it does not give its riff away to a breakdown)."""
+        if self.low and not self.calm:
+            return 0
         return count // 2 if count >= 8 else 0
 
     def layers(self) -> None:
@@ -466,8 +469,8 @@ class Song:
     # --- the hook ---------------------------------------------------------------------------------------------------------
     def write_leads(self) -> None:
         """The hook's phrases, by whichever lead plays each bar: the soft voice outside the drops, the big one in them, the
-        second synth an octave over it (under it where it would go over A6 or out of its player's reach) where it joins.
-        Each part is moved by whole octaves into its player's reach, whole."""
+        second synth an octave over it (under it where it would go over C6 or out of its player's reach) where it joins.
+        Each phrase is moved by whole octaves into its player's reach, whole (a statement at a time where it must)."""
         hook = self.hook
         written: dict[str, list] = defaultdict(list)            # layer -> (sixteenth, length, step, loud, bright, energy)
         for bar in self.plan_bars:
@@ -568,12 +571,13 @@ class Song:
             out.append((float(at), length / self.step_s, int(pitch)))
         return out
 
-    def ceiling(self, start: float, end: float) -> int:
-        """The highest a chord may reach from one sixteenth to another: under the hook where it sounds, else under where
-        the drops' hook lies at its lowest. A tune sung in the bass's own register (under E3: an act whose soft voice is a
-        contrabass flute) has the chords over it, as strings over a cello's tune: there is no room under it."""
+    def ceiling(self, start: float, end: float, rest: int | None = None) -> int:
+        """The highest a chord may reach from one sixteenth to another: under the hook where it sounds, else `rest` (by
+        default under where the drops' hook lies at its lowest). A tune sung in the bass's own register (under E3: an act
+        whose soft voice is a contrabass flute) has the chords over it, as strings over a cello's tune: there is no room
+        under it."""
         under = [pitch for at, length, pitch in self.sounding if at < end and at + length > start and pitch >= BASS_TUNE]
-        return min(under) - 1 if under else self.room
+        return min(under) - 1 if under else (self.room if rest is None else rest)
 
     # --- the drums ---------------------------------------------------------------------------------------------------------
     def write_drums(self) -> None:
@@ -838,15 +842,19 @@ class Song:
                     strokes = tuple((step, 0.9) for step in range(0, 16, 1 if bar.inside == bar.count - 1 else 2))     # the chords roll into the drop
                 thin = bar.part == "build" and bar.inside < 8
                 cut = 12 if any(step >= 12 for step, _ in strokes) else 8
+                if bar.fill and self.low and not self.calm and bar.building < 0:
+                    # A hard song's stabs answer the half bar its riff leaves out at the end of each eight: chords on its eighths.
+                    strokes = tuple(each for each in strokes if each[0] < 8) + ((8, 1), (10, 1), (12, 1.5), (14, 1))
                 for number, (step, length) in enumerate(strokes):
                     at = base + step
                     if thin and number % 2:
                         continue
                     if last and step >= 12:
                         continue
-                    if bar.fill and step >= cut:
-                        continue                                  # (the turn at the end of an eight)
-                    cap = min(self.ceiling(at, at + max(length, 1)), self.reach["stabs"][1])
+                    if bar.fill and step >= cut and not (self.low and not self.calm and step >= 8):
+                        continue                                  # (the turn at the end of an eight; a hard song's stabs answer the riff's breath there)
+                    # (Where a hard song's riff rests, its stabs answer it in their own register, up to C4.)
+                    cap = min(self.ceiling(at, at + max(length, 1), max(self.room, 60) if self.low else None), self.reach["stabs"][1])
                     notes = harmony.voicing(self.loop, chord, floor, cap, voiced, 3, spread, self.thirds)
                     if len(notes) < 2:
                         continue

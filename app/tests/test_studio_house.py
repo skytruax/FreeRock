@@ -252,7 +252,7 @@ def test_a_hard_song_has_nothing_sweet_in_it_and_goes_at_its_own_pace():
         assert stabs and max(stabs) <= 79 and sum(stabs) / len(stabs) < 62, (fam.name, max(stabs), sum(stabs) / len(stabs))
 
 
-def test_a_long_part_turns_every_eight_bars(monkeypatch):
+def test_a_long_part_turns_every_eight_bars(monkeypatch, old_house_writer):
     """(2026-11-26, the meter on forty House first takes: in thirteen a theme's drums the same sixteen bars, Vine Cutter I's thirty: under the fills and the hats' turns the kick and the backbeat never moved.
     Played again with the turn, Rat Trap I, Hush Money I and Vine Cutter I read eight bars at the most, and the judges on their first themes level to a shade up.)"""
     from freerock.studio import club
@@ -377,7 +377,7 @@ def test_a_hard_riff_is_made_six_ways_besides_the_hammer():
         assert len(seen) >= 4, (hook, "drawn, not written once")
 
 
-def test_a_riff_that_is_called_is_answered_by_the_second_synth():
+def test_a_riff_that_is_called_is_answered_by_the_second_synth(old_house_writer):
     from freerock.studio import club
     for fam in (fam for fam in house.PLAN if fam.hook):
         sheet = club.write(fam.name, 1)
@@ -1320,7 +1320,7 @@ def test_a_parts_filter_is_marked_on_its_sheet_open_at_a_drop_and_shut_for_the_b
     assert not any("highpass" in part.effects for parts in club.write(calm.name, 1).parts.values() for part in parts.values())
 
 
-def test_a_house_sheet_reads_back_and_is_played_as_it_was_written(tmp_path):
+def test_a_house_sheet_reads_back_and_is_played_as_it_was_written(tmp_path, old_house_writer):
     from freerock.studio import club
     fam = house.PLAN[0]
     sheet = club.write(fam.name, 1)
@@ -1409,7 +1409,7 @@ def test_a_riff_is_a_cell_of_the_chords_notes_said_again_with_a_shape_of_its_own
     assert any(a == b for a, b in zip(pitches, pitches[1:]))                    # the riff of 11-17, its notes coming again
 
 
-def test_a_themes_first_half_sings_softly(monkeypatch):
+def test_a_themes_first_half_sings_softly(monkeypatch, old_house_writer):
     # (2026-11-19, the same study: a theme had its hook only from halfway, eight bars of tune in thirty-two.) The first half
     # of a walking piece's theme has the tune's opening phrases too, every four bars from the fifth, in the soft voice; a
     # fight's and a calm piece's themes are as they were.
@@ -1472,7 +1472,7 @@ def test_a_long_drops_bass_grows_harsher_halfway():
     assert not any(name.startswith("bass harsh") for name in club.write(calm.name, 1).parts["bass"])
 
 
-def test_only_the_drops_big_synths_keep_the_open_top():
+def test_only_the_drops_big_synths_keep_the_open_top(old_house_writer):
     # (2026-11-18: the open top asked for the saw, "i wish i could hear more of that saw synths top end", had reached an
     # inn's sung melody too, 20 dB over the liked leads at the top.) The saw and the super open further than the band; every
     # other lead follows its notes' brightness as the band does.

@@ -408,7 +408,7 @@ def test_the_harmony_lies_under_the_hook(sheets):
 def test_the_same_take_is_the_same_sheet_and_two_takes_differ(sample):
     def drop(sheet):
         first = [section for section in sheet.form if section["story"] == "moment"][0]
-        a, b = first["first"] * 4.0, (first["first"] + 8) * 4.0
+        a, b = first["first"] * 4.0, (first["first"] + first["bars"]) * 4.0
         return sorted((round(note.start - a, 3), note.pitch) for part in sheet.parts["lead"].values() for note in part.notes if a <= note.start < b)
     for fam in sample[::4]:
         once, again = club.write(fam.name, 1), club.write(fam.name, 1)

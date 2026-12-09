@@ -101,6 +101,10 @@ class Loop:
         """A chord's root in the octave nearest a step."""
         return min((chord[0] + 7 * octave for octave in range(-4, 5)), key=lambda each: (abs(each - step), each))
 
+    def root_between(self, chord: tuple[int, str], low: int, high: int) -> int:
+        """A chord's root in the octave whose pitch lies from `low` to `high` (MIDI; twelve semitones apart or more)."""
+        return next(each for each in (chord[0] + 7 * octave for octave in range(-4, 5)) if low <= self.pitch(each) <= high)
+
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Rhythms
@@ -275,7 +279,7 @@ class Manner:
 
 SUNG = Manner("sung", {0: 0.9, 1: 0.0, 2: 0.35, 3: 0.9, 4: 1.1, 5: 1.7, 7: 1.5}, repeats=2, leaps=1, span=8, pull=0.55)
 HAMMERED = Manner("hammered", {0: 0.0, 1: 0.5, 2: 0.9, 3: 1.4, 4: 1.0, 7: 0.7}, repeats=8, leaps=2, span=8, pull=0.9)
-SLID = Manner("slid", {0: 1.5, 1: 0.2, 2: 0.0, 3: 0.4, 4: 0.6, 7: 1.4}, repeats=1, leaps=1, span=8, pull=0.4)
+SLID = Manner("slid", {0: 1.5, 1: 0.2, 2: 0.0, 3: 0.4, 4: 0.6, 7: 1.4}, repeats=1, leaps=1, span=8, pull=0.8)
 MANNERS = {"sung": SUNG, "hammer": HAMMERED, "line": HAMMERED, "odd": HAMMERED, "power": HAMMERED, "call": HAMMERED, "toll": SLID,
            "glide": SLID}
 # The shape a sung hook follows, as steps over its middle along its length (0 to 1): one high point, placed differently.
@@ -442,11 +446,11 @@ def kind_of(fam: house.Family, palette: dict, rng: random.Random) -> str:
 
 
 def centre_of(fam: house.Family, palette: dict, loop: Loop, kind: str) -> int:
-    """The step a hook's middle lies near: A4 for a song's tune (the warm middle, with room under it for the chords), D4
-    for a hard song's riff and an after-hours song's tune (low, under E4, with room under it for its open chords over the
-    bass: a sixteenth-note line lower than that leaves its stabs nowhere to be)."""
+    """The step a hook's middle lies near: A4 for a song's tune (the warm middle, with room under it for the chords); C4
+    for a hard song's riff (low, its middle under E4, with room under it for a root and a fifth from G2); D4 for an
+    after-hours song's tune (sung low, with room under it for its open chords)."""
     if palette.get("low"):
-        return loop.nearest(62.0)
+        return loop.nearest(62.0 if fam.role in house.CALM_ROLES else 60.0)
     return loop.nearest(69.0)
 
 
@@ -705,17 +709,23 @@ def _hard(rng: random.Random, loop: Loop, centre: int, way: str, unlike: tuple) 
         rhythm = within_bars(hard_rhythm(rng, way))
         if len(rhythm) < 3:
             continue
-        roots = [loop.root_near(chords[min(at // BAR, 1)], centre) for at, _ in rhythm]
-        pedal = rng.choice((0, 0, 4)) if way != "glide" else 0
+        # The riff stands on each bar's root between E flat 3 and D4: low, as a hard song's riff is, its middle under E4.
+        roots = [loop.root_between(chords[min(at // BAR, 1)], 51, 62) for at, _ in rhythm]
+        pedal = rng.choice((0, 0, 0, 4)) if way != "glide" else 0
+        # (The note hammered, the root or its fifth, is the one between E flat 3 and D4.)
+        roots = [loop.root_between(chords[min(at // BAR, 1)], 51 - (loop.pitch(chords[min(at // BAR, 1)][0] + pedal) - loop.pitch(chords[min(at // BAR, 1)][0])),
+                                   62 - (loop.pitch(chords[min(at // BAR, 1)][0] + pedal) - loop.pitch(chords[min(at // BAR, 1)][0]))) for at, _ in rhythm]
         target = lambda index, roots=roots, pedal=pedal: roots[index] + pedal       # noqa: E731
         for steps in walk(rng, rhythm, chords, loop, centre - 6, centre + 6, target, manner, tries=40):
             line = [(at, length, step, 0.8) for (at, length), step in zip(rhythm, steps)]
             if faults(line, chords, loop, span=manner.span, repeats=manner.repeats) or any(same(line, each.statement) for each in unlike):
                 continue
             counted = sorted((steps.count(each) for each in set(steps)), reverse=True)
-            # One note hammered (more of the riff on it than on all the others) and at least two others to turn to.
+            # One note hammered (more of the riff on it than on all the others) and at least two others to turn to; and the
+            # riff low, its middle under E4 (a hard song's riff stands low down).
+            middle = sum(loop.pitch(step) * length for step, (_, length) in zip(steps, rhythm)) / sum(length for _, length in rhythm)
             cost = catchy(line, loop, chords, manner) + (0.0 if way not in ("hammer", "line") or counted[0] * 2 > len(steps) else 0.8) \
-                + (0.0 if len(counted) >= 3 else 0.6) + rng.random() * 0.3
+                + (0.0 if len(counted) >= 3 else 0.6) + 0.5 * max(middle - 61.0, 0.0) + rng.random() * 0.3
             tried.append((cost, line, rhythm))
     if not tried:
         raise ValueError("No %s riff came out over %s" % (way, chords))
