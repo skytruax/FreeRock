@@ -11,8 +11,10 @@ The material (`song.Material`) and the cast (`cast.Cast`) come first; this lays 
   After that enriched: an octave double, the line under it, the figure and the groove fuller. An arrival is enriched from
   its first bar; a valley is one player singing the theme as it is hummed over a drone, and nothing else: the key note
   and its fifth held low through each statement, a third under the tune, never on a reed (`Song.drone`).
-- A RISE says the motif in rising sequence over its chords (`material.rising`), the band or the figure in full, the
-  drums going over from the theme's groove to the moment's and rolling into what comes; its last beat is a breath.
+- A RISE develops the motif (`material.developed`): in sequence with its answer, then its head said again and again, then
+  its head in diminution, climbing to the arrival (where that does not come out, the motif in rising sequence over its
+  chords, `material.rising`); the band or the figure in full, the drums going over from the theme's groove to the
+  moment's and rolling into what comes; its last beat is a breath.
 - The SUMMIT is the tune in full by the full forces, each player in one of five roles: the tune (a singer and its
   doubles, in unison and octaves), the line under it, the harmony (the pad, voiced under the tune), the bass, the drums.
   A band's summit begins with its lead guitar's solo (`solo`): the tune sung, embellished on the pentatonic, then
@@ -920,7 +922,12 @@ class Song:
         steps = [note[2] for note in theme.notes]
         home = self.base_in(singer, key, steps, singer.base) or singer.base
         reach_top = max((step for step in range(max(steps), max(steps) + 8) if key.pitch(step, home) <= singer.inst.high - 1), default=max(steps))
-        made = material.rising(rng, theme, chords, self.made.scale, fam.metre, theme.start, reach_top)
+        reach_low = min((step for step in range(min(steps) - 7, min(steps) + 1) if key.pitch(step, home) >= singer.inst.low + 1), default=min(steps))
+        # (The motif developed: in sequence with its answer, then its head, then its head in diminution, climbing to the
+        # arrival; where that does not come out over these chords, the motif in rising sequence over each chord, as before.)
+        made = material.developed(theme, chords, self.made.scale, fam.metre, fam.bpm, theme.start, reach_low, reach_top,
+                                  stream(fam, self.take, "development %s" % section.part)) \
+            or material.rising(rng, theme, chords, self.made.scale, fam.metre, theme.start, reach_top)
         if made:
             self.sing("lead", singer, made, first, key, chords, lambda beat: self.level(section, (beat - first) / beats), role="tune",
                       base=singer.base)

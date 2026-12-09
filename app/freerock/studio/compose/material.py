@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import collections
 import random
+import statistics
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -1057,11 +1058,337 @@ def phrase(rng: random.Random, theme: Theme, chords: list[Chord], scale, metre: 
     return None
 
 
+# Where a rise says the motif's head over and over (`developed`), the slot each saying fills, in beats; and, nearer the
+# arrival, the shorter slot its head fills in diminution (in six-eight a dotted quarter each, its rhythm halved in it).
+FRAGMENT = {"4/4": 2.0, "3/4": 3.0, "6/8": 1.5}
+QUICKER = {"4/4": 1.0, "3/4": 1.0, "6/8": 1.5}
+QUICKEST = 0.12                                 # seconds: no note of a diminished head shorter than this (as `cells` has it)
+
+
+def head(motif: Motif, span: float, scale: float = 1.0) -> Cell:
+    """The motif's head in a slot of `span` beats: its first notes, in its own rhythm times `scale`, as many as begin in the
+    slot, but not ending on the landing of a leap, which the motif leaves by step inside itself (at least two notes, or
+    nothing); the last of them held to the slot's end, less a breath of half a beat where it would be held more than a
+    beat (and made a note of the chord where it is said: `sequenced`)."""
+    notes = [(on * scale, length * scale) for on, length in motif.cell if on * scale < span - EPS]
+    moves = motif.moves
+    while len(notes) >= 2 and abs(moves[len(notes) - 2]) >= 3:
+        notes.pop()
+    if len(notes) < 2:
+        return ()
+    on, _ = notes[-1]
+    end = span - 0.5 if span - on > 1.0 + EPS else span
+    notes[-1] = (on, max(end - on, 0.25))
+    return tuple(notes)
+
+
+def sequenced(cell: Cell, moves: tuple[int, ...], chords: list[Chord], beats: float, metre: str, at: float, target: int, context: list,
+              low: int, high: int, scale) -> list[tuple[float, float, int, bool]] | None:
+    """A saying of the motif (or of its head: `cell`, `moves` its intervals) from beat `at`, beginning on `target` as a
+    composer moves a motif in sequence: its intervals kept where the harmony lets them be, each note moved a step at most
+    where it does not, so that every note on a strong beat, longer than a beat, first or last is a note of the chord and
+    every other passes or turns (`figure_ok`), joined well to what comes before it (`_local`) and within `low` and `high`.
+    Of those, the one that changes its intervals least and begins nearest the target, a step from the target costing as
+    much as two intervals changed by a step (so that a saying keeps its place in the climb, its intervals bending to the
+    harmony, as a tonal sequence does); None where none comes out."""
+    count = len(cell)
+    flags = [index in (0, count - 1) or must_be_on(at + on, length, beats, metre) for index, (on, length) in enumerate(cell)]
+    best: list = [None, 99.0]
+
+    def on_chord(index: int, step: int) -> bool:
+        return step % 7 in tones(chord_under(chords, beats, at + cell[index][0]))
+
+    def search(steps: list[int], cost: float) -> None:
+        if cost >= best[1]:
+            return
+        index = len(steps)
+        if index == count:
+            notes = [(at + on, length, step, flag) for (on, length), step, flag in zip(cell, steps, flags)]
+            ons = [on_chord(each, step) for each, step in enumerate(steps)]
+            if all(ons[each] or figure_ok(steps, ons, each) for each in range(count)) and _local(notes, scale, chords, beats, context):
+                best[0], best[1] = notes, cost
+            return
+        if index == 0:
+            ways = [(target + shift, 2.0 * abs(shift)) for shift in (0, 1, -1, 2, -2, 3, -3)]
+        else:
+            ways = [(steps[-1] + moves[index - 1] + shift, (0.0, 1.0, 2.5)[abs(shift)]) for shift in (0, 1, -1, 2, -2)]
+        for step, more in ways:
+            if not low <= step <= high:
+                continue
+            if flags[index] and not on_chord(index, step):
+                continue
+            if index and not on_chord(index - 1, steps[-1]) and abs(step - steps[-1]) != 1:
+                continue                                   # (a note off the chord is left by step)
+            if not on_chord(index, step) and index and abs(step - steps[-1]) != 1:
+                continue                                   # (...and reached by step)
+            search(steps + [step], cost + more)
+    search([], 0.0)
+    return best[0]
+
+
+def climbs(sayings: list[list[int]], first: int, last: int, statements: int) -> bool:
+    """Whether a rise climbs (`developed`): the sayings that climb (their steps, in order; the first `statements` of them the
+    motif's whole) begin higher, on the whole, in the second half of the rise than in the first, it ends higher than it
+    began, and the motif is not said three times running on the same notes (its head may be, hammered at the top before
+    the arrival)."""
+    began = [each[0] for each in sayings]
+    half = len(began) // 2
+    if len(began) < 2:
+        return last > first
+    whole = sayings[:statements]
+    return statistics.mean(began[half:]) > statistics.mean(began[:half]) + 1 and last > first \
+        and not any(a == b == c for a, b, c in zip(whole, whole[1:], whole[2:]))
+
+
+def developed(theme: Theme, chords: list[Chord], scale, metre: str, bpm: float, near: int, low: int, top: int,
+              rng: random.Random | None = None) -> list[Note] | None:
+    """A rise that develops the motif, climbing to the arrival (2026-12-09: the rises had said the motif once or twice in
+    sequence over each chord and then held a note, or walked the same bar over and over at the top of their singer).
+
+    - SEQUENCE: the motif and its answer, a unit each, said as a pair again and again, each pair a step higher than the
+      last for three pairs and then back a step. The motif is moved as a tonal sequence moves it (`sequenced`: from where
+      the plan has it, its intervals kept where the harmony lets them be); the answer, the theme's own rhythm, is walked
+      from where the motif ends into the next pair, as the theme's answer leads into its sequence (`_walk`).
+    - FRAGMENTATION: then its head alone (`head`, a bar of it where a unit is two), said twice a bar, climbing a step every
+      second saying.
+    - DIMINUTION: nearer the arrival its head in half its note values in half the slot, where those are not too quick to
+      sing (QUICKEST; else the head that fits the shorter slot), a step higher each time: the line hurries as it climbs.
+      Where a head will not climb on (one that begins with a leap cannot follow itself at the top), its last two notes
+      alone, turning, to the arrival (liquidation).
+    - The last unit is the note the rise has come to, held (the breath before what follows is taken from its end).
+
+    Each part climbs as much of the room as it has of the rise's time; the room is from a third under `near` (lower, as far
+    as `low`, where that leaves less than an octave to climb) to `top`, a tenth at most, and no saying goes over where
+    the climb has come to by then. Nothing is moved by an octave. Every note keeps the classical rule (`faults`).
+
+    None where a saying does not come out over these chords, or the line does not climb (`climbs`): then the rise is
+    written the old way (`rising`). What gave up is counted in FAILED ("rise: ...")."""
+    beats, unit, motif = theme.beats, theme.unit, theme.motif
+    whole = unit * beats
+    units = int(round(len(chords) * beats / whole))
+    if units < 2:
+        return None
+    before = units - 1                                   # (units before the last, which holds)
+    quick_units = 0 if before < 3 else 1 if before < 8 else 2
+    fragment_units = 0 if before < 3 else 1 if before < 5 else 2
+    sequence_units = before - quick_units - fragment_units
+    beat_s = 60.0 / bpm
+    fragment_span = FRAGMENT[metre] * unit
+    fragment = head(motif, fragment_span)
+    if not fragment and whole > fragment_span + EPS:
+        fragment_span = whole
+        fragment = head(motif, fragment_span)
+    # (In diminution: the head in half its note values in half the fragment's slot; where that is too quick to sing, or
+    # there is no such head, the head that fits that slot as it was.)
+    quick_span = fragment_span / 2.0
+    quick = head(motif, quick_span, 0.5)
+    if not quick or min(length for _, length in quick) * beat_s < QUICKEST - EPS:
+        quick = head(motif, quick_span)
+    if not fragment:
+        fragment, fragment_units, sequence_units = motif.cell, 0, sequence_units + fragment_units
+    if not quick:
+        quick, quick_units, sequence_units = fragment, 0, sequence_units + quick_units
+    # The answer, as the theme has it: its rhythm, its intervals, and how it begins from the motif's last note.
+    said = [note for note in theme.notes if whole - EPS <= note[0] < 2 * whole - EPS]
+    answer = tuple((round(note[0] - whole, 4), note[1]) for note in said)
+    answer_moves = tuple(b[2] - a[2] for a, b in zip(said, said[1:]))
+    motif_said = [note for note in theme.notes if note[0] < whole - EPS]
+    answer_from = said[0][2] - motif_said[-1][2] if said and motif_said else 0
+    # The sayings, in order: (where each begins, its rhythm, its intervals, how far up the climb it begins, as a share of
+    # the room: each part of the rise climbing as much of it as it has of the rise's time; or, for an answer, None, since
+    # it begins from where the motif before it ended, as it does in the theme).
+    plan: list[tuple[float, Cell, tuple[int, ...], float | None]] = []
+    pairs = (sequence_units + 1) // 2 if answer else sequence_units
+    ladder = [index - 2 * (index // 4) for index in range(pairs)]           # (three pairs up, one back)
+    to_fragments, to_quick = sequence_units / before, (sequence_units + fragment_units) / before
+    pair = 0
+    for index in range(sequence_units):
+        if index % 2 == 0 or not answer:
+            plan.append((index * whole, motif.cell, motif.moves, to_fragments * ladder[pair] / max(max(ladder), 1)))
+            pair += 1
+        else:
+            plan.append((index * whole, answer, answer_moves, None))
+    count = int(round(fragment_units * whole / fragment_span))
+    for index in range(count):
+        share = to_fragments + (to_quick - to_fragments) * ((index // 2 + 1) / max((count + 1) // 2, 1))
+        plan.append((sequence_units * whole + index * fragment_span, fragment, motif.moves[:len(fragment) - 1], share))
+    count = int(round(quick_units * whole / quick_span))
+    for index in range(count):
+        plan.append(((sequence_units + fragment_units) * whole + index * quick_span, quick, motif.moves[:len(quick) - 1],
+                     to_quick + (1.0 - to_quick) * (index + 1) / count))
+    if not plan:
+        return None
+    # Where the climb begins, and how far it has to go: from a third under `near` (lower where that leaves less than an
+    # octave to climb, as far as the singer goes down), to the top.
+    def reach(moves: tuple[int, ...]) -> tuple[int, int]:
+        sums = [0] + [sum(moves[:index + 1]) for index in range(len(moves))]
+        return min(sums), max(sums)
+    climbing = [each for each in plan if each[3] is not None]
+    lowest = max(low - reach(moves)[0] for _, _, moves, _ in climbing)
+    highest = min(top - reach(moves)[1] for _, _, moves, _ in climbing)
+    start = max(min(near - 2, highest - 7), lowest)
+    room = min(max(highest - start, 0), WIDE)            # (a rise climbs a tenth at most, as a theme spans)
+    planned = [None if share is None else start + int(round(share * room)) for _, _, _, share in plan]
+    length_of = before * whole
+
+    def said(cell: Cell, moves: tuple[int, ...], at: float, target: int, before: list, began: int | None = None) -> list | None:
+        """A climbing saying near its target (`sequenced`), not where the saying before it began where it can move on from
+        there (up, or down where the plan goes down); where none comes out there, one that begins where the line is, a step
+        or a third either side, or where the saying before it began, or a step under that; else its shape counted from the
+        chord's root (`place`) in the octave nearest the target."""
+        last = before[-1][2] if before else target
+        again = (began, began - 1) if began is not None else ()
+        # (No saying goes over where the climb has come to by then, a step or two of leeway: the top is the arrival's.)
+        ceiling = min(top, int(round(start + reach(moves)[1] + room * (at + whole) / length_of)) + 2)
+        for aim in (target, last, last + 2, last - 2) + again:
+            made = sequenced(cell, moves, chords, beats, metre, at, aim, before, low, ceiling, scale)
+            if made is None:
+                continue
+            if aim == target and began is not None and made[0][2] == began:
+                way = 1 if target >= began else -1
+                onward = sequenced(cell, moves, chords, beats, metre, at, began + 2 * way, before, low, ceiling, scale)
+                if onward is not None and onward[0][2] != began and abs(onward[0][2] - began) <= 3:
+                    return onward
+            return made
+        shaped = motif if cell is motif.cell else Motif(cell, motif.rests[:len(cell)], motif.shape[:len(cell)])
+        options = [place(shaped, chords, at, beats, near_ + 7 * octave) for near_ in (target, last) for octave in (0, -1, 1)]
+        options = [each for each in options if low <= min(note[2] for note in each) and max(note[2] for note in each) <= ceiling
+                   and abs(each[0][2] - target) <= 3 and _local(each, scale, chords, beats, before)]
+        if options:
+            return min(options, key=lambda each: abs(each[0][2] - target))
+        return None
+
+    def liquidated(before: list, at: float, end: float) -> list | None:
+        """The last two notes of the saying before, as a figure on the eighths from `at` to `end`: the one that is a note of
+        each beat's chord on the beat, the other between, turning about it; None where neither is a note of a chord it
+        falls on, or the figure does not join what came before."""
+        if len(before) < 2:
+            return None
+        a, b = before[-2][2], before[-1][2]
+        if a == b or abs(a - b) > 2:
+            return None
+        out = []
+        on = at
+        while on < end - EPS:
+            chord_tones = tones(chord_under(chords, beats, on))
+            here = b if b % 7 in chord_tones else a if a % 7 in chord_tones else None
+            if here is None:
+                return None
+            other = a if here == b else b
+            if on + 1.0 >= end - EPS:
+                out.append((on, end - on, here, True))         # (its last beat the note of the chord, once)
+                break
+            out.append((on, 0.5, here, True))
+            out.append((on + 0.5, 0.5, here if strong(on + 0.5, beats, metre) else other, False))
+            on += 1.0
+        steps = [note[2] for note in out]
+        ons = [note[2] % 7 in tones(chord_under(chords, beats, note[0])) for note in out]
+        if not all(ons[each] or (each + 1 < len(out) and figure_ok(steps, ons, each)) for each in range(len(out))):
+            return None
+        return out if _local(out, scale, chords, beats, before) else None
+
+    def answered(at: float, before: list, after: list) -> list | None:
+        """The answer between two sayings: its rhythm walked from where the motif ended into the next saying, joining it
+        well (`_walk`), as the theme's own answer leads into its sequence; else its intervals as the theme has them
+        (`sequenced`), where the next saying follows it well."""
+        last = before[-1][2]
+        if rng is not None:
+            lean = 1 if after[0][2] > last else -1
+            made = _walk(rng, answer, resting(answer, beats, metre), chords, beats, at, before, 2, low, top, lean, scale, then=after)
+            if made is not None:
+                return made
+        for aim in (last + answer_from, last + 1, last - 1, last + 2, last - 2):
+            made = sequenced(answer, answer_moves, chords, beats, metre, at, aim, before, low, top, scale)
+            if made is not None and _local(after, scale, chords, beats, before + made):
+                return made
+        return None
+
+    # First the sayings that climb, each near where the plan has it, then the answers between them.
+    said_as: dict[int, list] = {}
+    began = None
+    for index, (at, cell, moves, climbed) in enumerate(plan):
+        if climbed is None:
+            continue
+        before = said_as.get(index - 1, [])
+        # (Near where the plan has it, but never more than a fourth over where the saying before began, nor more than a
+        # third under it: the line climbs, it does not jump.)
+        target = planned[index] if began is None else min(max(planned[index], began - 2), began + 3)
+        made = said(cell, moves, at, min(target, top - reach(moves)[1]), before, began)
+        if made is None and before and before[0][1] == cell[0][1] and len(before) == len(cell):
+            # (A head that comes out nowhere near the plan: the one before it said again, where it was, or a step under it,
+            # where the two join as a line does.)
+            shift = at - before[0][0]
+            for lower in (0, -1, 1):
+                again_ = [(start_ + shift, length_, step + lower, flag) for start_, length_, step, flag in before]
+                ons = [note[2] % 7 in tones(chord_under(chords, beats, note[0])) for note in again_]
+                steps = [note[2] for note in again_]
+                if all(ons[each] or (not again_[each][3] and figure_ok(steps, ons, each)) for each in range(len(again_))) \
+                        and low <= min(steps) and max(steps) <= top and _local(again_, scale, chords, beats, before):
+                    made = again_
+                    break
+        if made is None and before and cell is not motif.cell:
+            # (Liquidation: where the head will not climb on (a head that leaps cannot follow itself at the top), its last
+            # two notes alone, the one of the chord on the beats and the other turning about it, until the arrival.)
+            made = liquidated(before, at, at + (plan[index + 1][0] - at if index + 1 < len(plan) else cell[-1][0] + cell[-1][1]))
+        if made is None:
+            FAILED["rise: the motif" if cell is motif.cell else "rise: its head"] += 1
+            return None
+        began = made[0][2]
+        said_as[index] = made
+    notes: list[tuple] = []
+    previous = None                                     # (where the last climbing saying began, as written)
+    for index, (at, cell, moves, climbed) in enumerate(plan):
+        if climbed is None:
+            following = next((each for each in range(index + 1, len(plan)) if each in said_as), None)
+            made = answered(at, notes, said_as[following]) if following is not None and notes else None
+            if made is None and following is not None and notes:
+                # (Where no answer leads into the saying after it, the answer as the theme has it, and that saying written
+                # again from where the answer ends.)
+                last = notes[-1][2]
+                made = next((each for each in (sequenced(answer, answer_moves, chords, beats, metre, at, aim, notes, low, top, scale)
+                                               for aim in (last + answer_from, last + 1, last - 1)) if each is not None), None)
+            if made is None:
+                FAILED["rise: the answer"] += 1
+                return None
+            notes += made
+        else:
+            if notes and not _local(said_as[index], scale, chords, beats, notes):
+                again_said = said(cell, moves, at, said_as[index][0][2], notes, previous)
+                if again_said is None:
+                    FAILED["rise: the motif after its answer"] += 1
+                    return None
+                said_as[index] = again_said
+            notes += said_as[index]
+            previous = said_as[index][0][2]
+    # The last unit: the note the rise has come to, held.
+    chord = chords[-1]
+    last = notes[-1][2]
+    options = sorted((step for step in range(last - 4, min(last + 4, top) + 1) if step % 7 in tones(chord)),
+                     key=lambda step: (step < last, abs(step - last)))
+    end = (units - 1) * whole
+    closing = next(((end, whole, step, True) for step in options if _local([(end, whole, step, True)], scale, chords, beats, notes)), None)
+    if closing is None:
+        FAILED["rise: its last note"] += 1
+        return None
+    notes.append(closing)
+    statements = sum(1 for index in said_as if plan[index][1] is motif.cell)
+    if not climbs([[note[2] for note in said_as[index]] for index in sorted(said_as)], notes[0][2], closing[2], statements):
+        FAILED["rise: it does not climb"] += 1
+        return None
+    length = units * whole
+    out = [(round(start_, 4), length_, step, round(0.62 + 0.18 * start_ / length + (0.06 if strong(start_, beats, metre) else 0.0), 3))
+           for start_, length_, step, _ in notes]
+    if faults(out, chords, beats, scale, metre, wide=99):
+        FAILED["rise: faults"] += 1
+        return None
+    return out
+
+
 def rising(rng: random.Random, theme: Theme, chords: list[Chord], scale, metre: str, near: int, top: int) -> list[Note]:
-    """The motif in rising sequence over a rise's chords. Over each run of bars on one chord: the motif, each statement
-    beginning higher than the one before (by a step or a third, and none of it over `top`), and where the run has room
-    the answer's rhythm after it, coming to rest on a note of the chord; a run too short for the motif holds a note of
-    its chord. Each unit is whole, so the line rests at its ends."""
+    """The motif in rising sequence over a rise's chords, the old way (where `developed` does not come out). Over each run of
+    bars on one chord: the motif, each statement beginning higher than the one before (by a step or a third, and none of it
+    over `top`), and where the run has room the answer's rhythm after it, coming to rest on a note of the chord; a run too
+    short for the motif holds a note of its chord. Each unit is whole, so the line rests at its ends."""
     beats, unit, motif = theme.beats, theme.unit, theme.motif
     whole = unit * beats
     flags = resting(theme.rhythms["answer"], beats, metre)

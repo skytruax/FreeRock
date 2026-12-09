@@ -200,6 +200,45 @@ def test_a_riff_strikes_power_chords_with_air_between_and_its_lick_runs_into_the
                 assert notes[-1] == next(note for note in ladder if note > root), fam.name     # its last note the one just over the root
 
 
+def test_a_rise_develops_the_motif_and_climbs_to_its_arrival(written):
+    """(2026-12-09: a rise said the motif once or twice in sequence over each chord and then held a note, or walked the same
+    bar over and over at the top of its singer.) Over the sample's rises the motif is developed (`material.developed`) in
+    most: where it is, the line keeps the classical rule, says the motif's rhythm again and again (in sequence, with its
+    answer), hurries toward the arrival (over the sample, more notes in the last quarter of the rises than in their first,
+    and in none of them much fewer), ends higher than it began, and holds no note longer than a unit before its last unit,
+    which holds the note the climb has come to."""
+    tried = came = 0
+    early = late = 0
+    for fam, made in written:
+        theme = made.first
+        whole = theme.unit * theme.beats
+        for section in fam.sections:
+            if section.like not in ("build", "climb"):
+                continue
+            tried += 1
+            chords = [fam.key.chord(figure) for figure in section.chords]
+            out = material.developed(theme, chords, made.scale, fam.metre, fam.bpm, theme.start, theme.low - 4, theme.high + 4,
+                                     random.Random(1209))
+            if out is None:
+                continue
+            came += 1
+            assert material.faults(out, chords, theme.beats, made.scale, fam.metre, wide=99) == [], (fam.name, section.part)
+            end = len(chords) * theme.beats
+            before = [note for note in out if note[0] < end - whole - EPS]
+            assert all(note[1] <= whole + EPS for note in before), (fam.name, section.part)
+            starts = {round(note[0], 4) for note in out}
+            said = sum(1 for unit in range(int(end / whole + EPS)) if all(round(unit * whole + on, 4) in starts for on, _ in theme.motif.cell))
+            assert said >= 2, (fam.name, section.part, said)
+            quarter = (end - whole) / 4.0
+            first = sum(1 for note in before if note[0] < quarter - EPS)
+            last = sum(1 for note in before if note[0] >= end - whole - quarter - EPS)
+            assert last >= 0.75 * first, (fam.name, section.part, first, last)
+            early, late = early + first, late + last
+            assert out[-1][2] > out[0][2], (fam.name, section.part)
+    assert late > early, (early, late)
+    assert came >= 0.55 * tried, (came, tried)
+
+
 def test_every_planned_dark_family_writes_its_material(planned):
     """A fifth of them, every fifth in the plan's order (the whole pass is some four minutes on one core)."""
     for fam in planned[::5]:
