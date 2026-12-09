@@ -730,6 +730,27 @@ def test_under_its_two_themes_a_heavy_band_plays_two_riffs(band_songs):
     assert checked > 0
 
 
+def test_a_borrowed_name_is_played_by_one_instrument_through_a_take(planned):
+    """(2026-12-09: where a band plays a song written for the house's, who sings and who strums each name the palette has
+    was drawn again at every reading of it, and a name came out as two or three instruments in one take.) In a borrowed
+    take every reading of a name gives the same instrument, and so does the same take written again."""
+    from freerock.studio.orchestra import STRUMMED, SUNG
+    checked = 0
+    for fam in [fam for fam in planned if fam.character.style == "knight"][::7]:
+        for take in (1, 7):
+            song = arrange.Song(fam, take)
+            if not song.cast.lent:
+                continue
+            checked += 1
+            again = arrange.Song(fam, take)
+            for names, channel in ((SUNG, "lead"), (STRUMMED, "rhythm")):
+                for written in names:
+                    heard = {song.cast.played(written, channel) for _ in range(3)}
+                    assert len(heard) == 1, (fam.name, take, written, heard)
+                    assert heard == {again.cast.played(written, channel)}, (fam.name, take, written)
+    assert checked > 0
+
+
 def test_every_planned_dark_family_writes_a_whole_take(planned):
     """Every tenth planned family in a dark mode and an allowed metre, take 1, written whole (the whole pass is about ten
     minutes on one core; the material of every fifth is written above)."""

@@ -99,6 +99,7 @@ class Cast:
         ch, key = self.ch, fam.key
         self.band = band_of(fam, take)
         self.lent = bool(self.band) and self.band in STRUMS and borrowed(fam)
+        self.lent_as: dict[tuple[str, str], str] = {}     # (what each borrowed name is played by in this take: `played`)
         self.rng = rng
         first, second = made.first, made.second
         steps = {"first": [note[2] for note in first.notes], "second": [note[2] for note in second.notes]}
@@ -209,11 +210,14 @@ class Cast:
     # --- names into players -------------------------------------------------------------------------------------------
     def played(self, written: str, channel: str) -> str:
         """What plays a name of the palette in this take (`sounded`; a borrowed song's singers and strummers the band's
-        own, drawn)."""
-        if self.lent and channel == "lead" and written in SUNG:
-            return self.rng.choice(SINGS[self.band])
-        if self.lent and channel == "rhythm" and written in STRUMMED:
-            return self.rng.choice(STRUMS[self.band])
+        own, drawn once for the take on a generator of the name's own: every reading of the name is played by the same
+        instrument). (2026-12-09: drawn on the cast's generator at every reading, a borrowed name came out as more than one
+        instrument in one take, in 56 of 111 borrowed takes sampled, and each reading moved the cast's later draws.)"""
+        if self.lent and ((channel == "lead" and written in SUNG) or (channel == "rhythm" and written in STRUMMED)):
+            if (written, channel) not in self.lent_as:
+                draw = random.Random("compose/lent %s %s/%d/%d" % (channel, written, self.fam.seed, self.take))
+                self.lent_as[(written, channel)] = draw.choice(SINGS[self.band] if channel == "lead" else STRUMS[self.band])
+            return self.lent_as[(written, channel)]
         if written == "guitar" and self.ch.band and self.band and "clean guitar" in SETS.get(self.band, {}):
             return SETS[self.band]["clean guitar"]          # (a band's plain guitar is its clean electric one: build.write)
         return sounded(self.band, written)
