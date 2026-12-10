@@ -875,6 +875,53 @@ PLAN: tuple[Family, ...] = (
     Family("camp-23", "Scrap Fire", ("coast", "infernal", "frozen"), "camp", S01, False, 9, "HA", (8, 16, 8, 16, 8), "half", 0.1, "606", "after-hours", "mortuary", 95),
     Family("ember-23", "Lock-In", ("coast", "desert", "regal"), "ember", S01, False, 2, "H8", (8, 16, 8, 16, 8), "broken", 0.12, "707", "after-hours", "flophouse", 102),
     Family("night-24", "Dial Tone", ("pastoral", "regal", "frozen"), "night", S01, False, 0, "HB", (16, 24, 8, 24, 8), "broken2", 0.1, "808", "after-hours", "pumphouse", 100),
+    # (2026-12-10, playing: "thats not enough songs in a zone long enough its repetitive and thats how the game works". In the kinds of place the evenings are spent in (frozen and highland, regal
+    # and pastoral, the coast, the haunted) a town, an inn, a cave, a night or a camp had one to three dark families of House on a four on the floor or an inn's half time, the kicks of every House
+    # song said Good to, and their takes came round.) Forty more, each for two or three of those kinds, so that one family serves several places as Chain Link does: eight towns, eight inns, seven
+    # caves, seven nights, four camps, two storms and four walks. They are what the songs said Good to are (Long Road Home IV, Stone and Sky IV, The Deep Road IV, Rain on the Roofs IV, Cellar Door
+    # II): at 110, over a loop of four chords in minor, dorian or phrygian, on the deep and dark palettes, every take by an act given out for its kind of moment by its place here (club.act_of: the
+    # calm ones stand in the order that gives the harbor's inn and night the bazaar first and three haunted ones the chamber strings); and six calm ones after hours, at 105 to 110, by the acts that
+    # are not sweet. None has the key and the changes of another for the same moment and kind of place, and most run six to seven minutes, where House's songs had run four and a half to five.
+    Family("town-23", "Crooked Steeple", ("haunted", "pastoral"), "town", S01, False, 5, "P1", (8, 16, 8, 16, 8), "four", 0.06, "808", "haunted-dark"),
+    Family("town-24", "Slate Roofs", ("pastoral", "highland", "frozen"), "town", S01, False, 7, "D3", (16, 16, 8, 24, 16), "four", 0.08, "909", "highland-deep"),
+    Family("town-25", "Mason's Row", ("regal", "pastoral"), "town", S01, False, 0, "N1", (16, 24, 8, 24, 8), "four", 0.04, "909", "regal-deep"),
+    Family("town-26", "Chandler's Wharf", ("coast", "regal"), "town", S01, False, 9, "D1", (8, 16, 8, 16, 8), "four", 0.1, "707", "coast-deep"),
+    Family("town-27", "Snowbound Gate", ("frozen", "highland", "haunted"), "town", S01, False, 2, "N3", (16, 16, 16, 24, 8), "four", 0.0, "606", "frozen-deep"),
+    Family("town-28", "Black Spire", ("haunted", "regal"), "town", S01, False, 4, "N4", (16, 24, 8, 24, 8), "four", 0.06, "808", "haunted-dark"),
+    Family("town-29", "Gutting Shed", ("pastoral", "coast", "haunted"), "town", S01, False, 11, "N5", E5, "four", 0.12, "707", "pastoral-deep"),
+    Family("town-30", "Pillory", ("regal", "haunted", "pastoral"), "town", S01, False, 6, "D4", (8, 16, 16, 24, 8), "four", 0.04, "909", "regal-deep"),
+    Family("ember-24", "Drovers' Bench", ("pastoral", "regal"), "ember", S01, False, 3, "N6", (8, 16, 8, 16, 8), "half", 0.12, "808", "regal-deep"),
+    Family("ember-25", "Barred Shutters", ("haunted", "pastoral"), "ember", S01, False, 8, "N2", E5, "half", 0.1, "606", "haunted-dark"),
+    Family("ember-26", "Frosted Panes", ("frozen", "highland", "regal"), "ember", S01, False, 6, "N4", (8, 16, 8, 16, 8), "half", 0.08, "808", "frozen-deep"),
+    Family("ember-27", "Cold Supper", ("haunted", "frozen"), "ember", S01, False, 2, "N5", E5, "half", 0.1, "606", "ember"),
+    Family("ember-28", "Bosun's Table", ("regal", "coast"), "ember", S01, False, 1, "D1", (8, 16, 8, 16, 8), "four", 0.14, "707", "coast-deep"),
+    Family("ember-29", "Tarred Hands", ("coast", "pastoral", "haunted"), "ember", S01, False, 10, "D2", (8, 16, 8, 16, 8), "four", 0.16, "707", "pastoral-deep"),
+    Family("ember-30", "Snuffed Wick", ("regal", "haunted", "pastoral"), "ember", S01, False, 0, "H9", (8, 16, 8, 16, 8), "half", 0.12, "606", "after-hours", "cellar", 108),
+    Family("ember-31", "Wet Wool", ("frozen", "highland", "pastoral"), "ember", S01, False, 7, "H5", (8, 16, 8, 16, 8), "half", 0.1, "606", "after-hours", "flophouse", 106),
+    Family("depths-21", "Root Cellar", ("haunted", "pastoral"), "depths", S01, False, 4, "P2", (16, 24, 8, 24, 8), "four", 0.0, "808", "depths"),
+    Family("depths-22", "Pit Props", ("pastoral", "highland", "frozen"), "depths", S01, False, 6, "N3", T8, "four", 0.04, "909", "depths"),
+    Family("depths-23", "Chain Room", ("regal", "haunted"), "depths", S01, False, 11, "P1", E5, "four", 0.0, "606", "haunted-dark"),
+    Family("depths-24", "Contraband", ("coast", "pastoral"), "depths", S01, False, 7, "N6", (16, 16, 16, 24, 8), "four", 0.06, "707", "coast-deep"),
+    Family("depths-25", "Rime Crypt", ("frozen", "highland", "haunted"), "depths", S01, False, 1, "N2", T8, "four", 0.0, "909", "frozen-deep"),
+    Family("depths-26", "Culvert", ("haunted", "regal", "coast"), "depths", S01, False, 3, "N4", (16, 24, 8, 24, 8), "four", 0.04, "808", "depths"),
+    Family("depths-27", "Cistern", ("regal", "pastoral", "coast"), "depths", S01, False, 5, "N1", E5, "four", 0.05, "909", "regal-deep"),
+    Family("night-25", "Lamplighter", ("pastoral", "regal"), "night", S01, False, 2, "D2", E5, "four", 0.06, "606", "night"),
+    Family("night-26", "Barn Owl", ("pastoral", "highland", "coast"), "night", S01, False, 9, "N3", (16, 24, 8, 24, 8), "four", 0.04, "808", "pastoral-deep"),
+    Family("night-27", "Wrack Line", ("coast", "haunted", "pastoral"), "night", S01, False, 10, "D3", E5, "four", 0.06, "606", "coast-deep"),
+    Family("night-28", "Grave Frost", ("haunted", "frozen"), "night", S01, False, 8, "P2", T8, "four", 0.0, "909", "haunted-dark"),
+    Family("night-29", "Mooring Lines", ("regal", "coast"), "night", S01, False, 1, "N6", (16, 16, 8, 24, 16), "four", 0.08, "707", "regal-deep"),
+    Family("night-30", "Iced Fountain", ("frozen", "regal", "pastoral"), "night", S01, False, 5, "HA", (16, 24, 8, 24, 8), "four", 0.1, "606", "after-hours", "mortuary", 110),
+    Family("night-31", "Corpse Cart", ("haunted", "regal"), "night", S01, False, 7, "H7", (16, 24, 8, 24, 8), "four", 0.08, "808", "after-hours", "gallows", 107),
+    Family("camp-24", "Windbreak", ("pastoral", "coast", "regal"), "camp", S01, False, 6, "D1", E5, "four", 0.1, "707", "ember"),
+    Family("camp-25", "Ditch Fire", ("haunted", "pastoral"), "camp", S01, False, 11, "N2", (8, 16, 8, 16, 8), "half", 0.08, "808", "haunted-dark"),
+    Family("camp-26", "Snow Hole", ("frozen", "highland", "haunted"), "camp", S01, False, 3, "H2", (8, 16, 8, 16, 8), "half", 0.12, "808", "after-hours", "pumphouse", 105),
+    Family("camp-27", "Ship's Ribs", ("coast", "haunted", "frozen"), "camp", S01, False, 9, "HD", (8, 16, 8, 16, 8), "half", 0.1, "808", "after-hours", "switchyard", 105),
+    Family("storm-20", "Hail Front", ("pastoral", "haunted", "regal"), "storm", S01, False, 9, "P2", (8, 24, 8, 24, 8), "four", 0.0, "909", "storm"),
+    Family("storm-21", "Freezing Spray", ("frozen", "haunted", "coast"), "storm", S01, False, 4, "N2", (8, 16, 16, 24, 8), "four", 0.0, "808", "frozen-deep"),
+    Family("haunted-11", "Crow Field", ("haunted", "pastoral"), W, S01, False, 10, "N3", T8, "four", 0.0, "808", "haunted-dark"),
+    Family("pastoral-15", "Burnt Mill", ("pastoral", "highland"), W, S01, False, 3, "N1", (16, 24, 8, 24, 8), "four", 0.06, "909", "pastoral-deep"),
+    Family("frozen-12", "Whiteout", ("frozen", "highland"), W, S01, False, 1, "D3", E5, "four", 0.04, "606", "frozen-deep"),
+    Family("coast-15", "Press Gang", ("coast", "regal"), W, S01, False, 8, "N4", (16, 16, 16, 24, 8), "four", 0.04, "707", "coast-deep"),
 )
 LATER = tuple(each.name for each in PLAN)[[each.name for each in PLAN].index("town-13"):]          # (the families from the fourth set of hard ones on: HAMMERS_LATER, SCENES_LATER)
 TAKES = (1, 2, 3)

@@ -469,8 +469,9 @@ def test_a_calm_song_stays_calm(planned):
 
 
 def test_every_planned_dark_family_is_written(planned):
-    """Every planned dark House family's first take (236), and the second and third of every fifth, written whole without
-    a fault (about forty seconds)."""
+    """Every planned dark House family's first take (276: 236 and the forty dark families of 2026-12-10, written where too
+    few songs fit the places played in), and the second and third of every fifth, written whole without a fault (about
+    forty seconds)."""
     for index, fam in enumerate(planned):
         for take in ((1, 2, 3) if index % 5 == 0 else (1,)):
             sheet = club.write(fam.name, take)
