@@ -209,7 +209,12 @@ takes never have an earlier take's hook.
 
 **The answer** keeps the hook's first half and comes down to a long note on the root of its chord.
 **The development** says the call again a third higher, to a high point over the hook's own: what the
-second half of a song says in the hook's place, the hook developed and not a new tune. **The phrase**
+second half of a song says in the hook's place, the hook developed and not a new tune. It never stays
+under the hook's high point (since 2026-12-10, `material._reaching`): where the call, said over the
+chords of the development's bars, lies too low for anything that climbs from it under the rule to get
+there, the development is made again to reach it, the call lifted to the hook's high point or the
+landing lifted a third (a fourth, a step, a fifth), and where neither keeps the rule the take's next
+most catchy hook is taken. **The phrase**
 is eight bars: the hook, the hook over the next chords, the hook again and the answer (A A' A B), or A
 B where the hook is four bars; from the breakdown on, A A' V B. Over other chords a statement keeps
 its rhythm and as many of its notes as the rule lets it, held where it is or moved with the root,
@@ -261,6 +266,25 @@ the kick, the bass, the hats and the hook's development in the soft voice. A cal
 camp, a night) has no roll, no riser that blares, no second synth over its tune and no ride; its pad
 begins it and leaves last. The first drop stands under the last in every kind of song (in walking
 music its energy is 0.76 to 0.82 against 0.92 to 1.0).
+
+**The arc is read off the sheet** (since 2026-12-10: `arrange.arc_faults`, asked by `club.write`). Over
+every part as the sheet carries it, each drum its own, the loudest note sounding in each bar: the eight
+bars with the most going on are in the last drop, the last drop has more going on than the first by a
+fiftieth, the first theme less than the first drop, and a breakdown less than six tenths of the last
+drop. Where the busiest bars, the last drop or a breakdown would not hold (no lift of a last drop can
+mend the first theme's, and no take read breaks it), the take is written again, its hook as it was,
+with its last drop given what the drops before it lack, in turn (`arrange.LIFTS`): the hats open (the
+off-beat open hat, which a calm song's drops are not given), then both of the place's percussion
+figures through it instead of their turns, then the stabs over its arpeggio. Nothing is taken out of a
+drop before it, and where none of the three is enough the take is an error, said with what fell short.
+A calm song's drops carry the same layers: 21 of 132 takes of inns and camps read had a last drop no
+more than a fiftieth over their first, or under it, and a drop before the last has a block of turned
+hats the last never has. A sheet the composer mended says so (`about["lift"]`, `about["mended"]` and
+its first draft's history). Of the 672 dark takes read when this came in (the families planned before
+2026-12-10, takes I and II; the forty of that day, I to V), the 32 that broke this rule or the
+development's are the only sheets that changed in any note: nine developments made again, 24 last drops
+lifted (7 by the hats, 16 with both percussion figures, 1 with the stabs as well; one take had both).
+Over every family of the plan, takes I to V (1,580), the 61 that broke a rule changed and nothing else.
 
 **The players** (`arrange.Song.cast`) are the act's own instruments (`club.ACTS`; House's own act's
 are the palette's): the big lead of the drops; the soft lead of the themes, the breakdowns and the

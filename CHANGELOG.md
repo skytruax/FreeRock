@@ -3,6 +3,28 @@
 Newest first. Words in quotation marks are what was said while listening or playing, as typed or
 dictated, where it drove the change.
 
+## 2026-12-10: the House composer keeps its own two rules
+
+- **A sung hook's development reaches the hook's high point.** The composer's own rule ("never under the hook's high point,
+  over it in most") was broken by nine takes of 672 read (Hammerfall II stood two steps under): the call, said over the chords
+  of the development's bars, lay too low for anything that climbs from it under the rule to get there. Such a development is
+  now made again to reach it: the call lifted to the hook's high point, or the landing lifted a third (a fourth, a step, a
+  fifth); where neither keeps the rule, the take's next most catchy hook is taken (one take, Iced Fountain I).
+- **The arc rises to one moment, read off the sheet.** A calm song's drops carry the same layers, so 21 of 132 takes of inns
+  and camps read had a last drop no more than a fiftieth over their first, or under it, and one night had its busiest eight
+  bars in its first drop; a hard storm's (Pressure Drop) were in the block of turned hats of a drop before its last. Where a
+  take's arc would not hold, `club.write` writes it again, its hook as it was, with its last drop given what the drops before
+  it lack: the hats open (the off-beat open hat a calm song's drops are not given), then both of the place's percussion figures
+  through it, then the stabs over its arpeggio. Nothing is taken out of a drop before it; a take that none of the three can
+  lift is an error, said with what fell short.
+- Of the 672 dark takes read (every family planned before today, takes I and II; the forty new ones, I to V), the 32 that broke
+  one of the two rules are the only sheets that change in any note: nine developments made again and 24 last drops lifted (7 by
+  the hats, 16 with both percussion figures, 1 with the stabs as well; one take had both). Every other take is written note for
+  note as before, and a sheet that was mended says so (`about["lift"]`, `about["mended"]`, its first draft's history). Songs
+  already made keep their sheets. Over every family of the plan, light ones too, takes I to V (1,580), the same holds: the 61
+  takes that broke a rule (7 busiest bars, 42 last drops, 15 developments) are the only sheets that change, and none breaks
+  either rule now.
+
 ## 2026-12-10: forty dark House families where the evenings are spent
 
 - **"thats not enough songs in a zone long enough its repetitive and thats how the game works"**: in the zones played in lately (the
