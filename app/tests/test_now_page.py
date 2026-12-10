@@ -77,14 +77,33 @@ def test_a_first_build_shows_the_songs_of_the_day_before_it_and_what_waits(tmp_p
     assert "Fresh Gate" in player and "Old Road" not in player          # the day before the build, not older
     assert "src='knight/Fresh%20Gate%20-%20take%201%20%28fresh-gate-1%29.flac'" in player
     waiting = _section(page, "<h2>Staged, and not in the player</h2>", "<h2>Demos and changes</h2>")
-    # What came into the player first, then what is staged and rests (it comes in on the listener's Good: the page says so, and where), then the demos.
+    # What came into the player first, then what is staged (since 2026-12-09 a new song comes in at the next build once its recordings pass the
+    # check for plain faults, and Bad takes one out: the page says so, and where the songs not yet judged are), then the demos.
     assert page.index("<h2>In the player</h2>") < page.index("<h2>Staged, and not in the player</h2>") < page.index("<h2>Demos and changes</h2>")
-    assert "said Good" in waiting and "href='hear.html'" in waiting and "judges" not in waiting and "in the player once it is built again" not in page
+    assert "plain faults" in waiting and "Bad" in waiting and "href='hear.html'" in waiting
+    assert "said Good" not in page and "judges" not in page and "in the player once it is built again" not in page
     assert "Later Hill" in waiting and "its file is being written" in waiting
     assert "1 new, 0 made again" in waiting
     assert "<h2>A demo written by hand</h2>" in page
     state = json.loads((var / "listen" / "now-state.json").read_text(encoding="utf-8"))
     assert state["knight"]["came"] == ["knight/fresh-gate-1/1"] and state["knight"]["since"] is None
+
+
+def test_a_page_with_no_demos_written_has_no_demos_heading_and_links_the_pages_in_use(tmp_path):
+    """(2026-12-10, Sky: "clean up the now page".) No hand-written demos, no heading for them; the head of the page links the player,
+    the phone page, the songs to hear and the last days' songs, and no longer the judges' pages (they decide nothing since 2026-12-04)."""
+    now_page = _tool()
+    var = tmp_path / "var"
+    _stage(var, "knight/fresh-gate-1/1", "Fresh Gate", BUILT - 2 * HOUR)
+    _build(var, "knight", ["knight/fresh-gate-1/1"], BUILT)
+
+    assert now_page.main(["--var", str(var)]) == 0
+
+    page = (var / "listen" / "now.html").read_text(encoding="utf-8")
+    assert "Demos and changes" not in page and "none written yet" not in page
+    head = page[:page.index("<h2>In the player</h2>")]
+    assert all(link in head for link in ("href='/player'", "href='/now'", "href='hear.html'", "href='new.html'"))
+    assert "gate.html" not in head and "judges.html" not in head
 
 
 def test_a_song_says_who_plays_it(tmp_path):
@@ -148,7 +167,7 @@ def test_the_next_build_is_read_against_the_one_before_it(tmp_path):
     assert "1 came in with this build, 1 made again" in player
     assert player.index("Later Hill") < player.index("the 1 made again") < player.index("Old Road")
     assert "Fresh Gate" not in player
-    assert "0 new, 0 made again" in _section(page, "<h2>Staged, and not in the player</h2>", "<h2>Demos and changes</h2>")
+    assert "0 new, 0 made again" in _section(page, "<h2>Staged, and not in the player</h2>", "</body>")
 
 
 def test_the_page_written_twice_on_one_build_keeps_what_came_in_with_it(tmp_path):
