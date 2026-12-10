@@ -2525,6 +2525,11 @@ def measure(meta: dict[str, Any], parts: dict[str, np.ndarray], lead: list[tuple
     scale = MODES[family(meta["family"]).mode]
     tonic = family(meta["family"]).tonic
     for channel in ("rhythm", "lead", "texture"):
+        # (2026-12-10: a camp the House composer writes with no rhythm part (Burn Barrel II, camp-13/2) has no rhythm stem, and
+        # its render stopped here on a KeyError after REAPER had done its work. A part the sheet does not have is not read.)
+        if channel not in parts:
+            found[channel] = None
+            continue
         key = analysis.estimate_key(parts[channel][first:last], RATE)
         inside = float(sum(key.chroma[(tonic + step) % 12] for step in scale))
         found[channel] = {"tuning_cents": round(key.tuning_cents, 1), "in_key": round(inside, 3)}

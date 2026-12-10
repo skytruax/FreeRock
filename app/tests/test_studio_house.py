@@ -1087,6 +1087,18 @@ def test_a_house_tracks_two_drops_are_both_its_moment(staged):
     assert not any("outside the moment" in problem for problem in found["problems"])
 
 
+def test_a_house_track_with_no_rhythm_part_is_measured_without_one(staged):
+    """(2026-12-10: Burn Barrel II, a camp the composer wrote with no rhythm part, stopped in house.measure on a KeyError after
+    its render.) A part the sheet does not have is not read; the others are measured as before."""
+    folder, _ = staged
+    meta, parts = studio.read_track(folder)
+    whole = house.measure(meta, parts)
+    without = house.measure(meta, {channel: audio for channel, audio in parts.items() if channel != "rhythm"})
+    assert without["rhythm"] is None
+    assert without["lead"] == whole["lead"] and without["texture"] == whole["texture"]
+    assert not any(problem.startswith("the rhythm") for problem in without["problems"])
+
+
 def test_a_plucked_bass_has_a_sub_under_it_on_the_same_notes_and_a_sub_bass_none(monkeypatch):
     # (2026-11-17, morning: the plucked and sawtooth basses were 6 to 8 dB heavy in their middle against the liked stems.)
     from freerock.studio import club
