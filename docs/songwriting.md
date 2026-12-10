@@ -368,6 +368,33 @@ wide to rework; and none has been heard.
 
 ---
 
+## What the owner's Good and Bad teach (2026-12-10)
+
+"it should feed back into how songs in the future are created in some way", "it should think musically, okay this song did some
+things right, what are they", "and over time learn from me, by finding patterns". Good and Bad, on the player and the phone page,
+are the only word the owner gives on most songs (12-10: "thats the only time ill really give feedback"). `app/freerock/taste.py`
+and `tools/taste.py` learn from them:
+
+- **Each song read as a musician reads a sheet** (`taste.traits`): style, character, kind of place, weight, mode, pace, metre and
+  length; who plays it (lead, rhythm, bass, bed, kit, the drums beside the kit, the band, company or act); its tune in the first
+  theme (range, steps or leaps or repeated notes, notes a bar, how high it sits); its summit (voices at the first moment); a solo
+  or none; how far its levels swing; how many chords its theme turns through; its writer. Each in words.
+- **What was said of each song** (`taste.labels`): the verdict that stands; or let be (two minutes heard or more, or heard to its
+  end, nothing said); or passed over (skipped in its first minute and a half).
+- **Patterns** (`taste.patterns`): for each trait's word, how its songs were taken beside all of them (Good 1, Bad -1, let be 0,
+  passed over -0.5), drawn toward nothing by three songs' worth of "as all were taken", across the styles and within each; none
+  from fewer than two verdicts. The first reading, from 14 Good and 5 Bad: no Good yet in 3/4 (two Bad); haunted places one Good
+  to three Bad; Knight Rock themes on four or five chords four Good; a choir in the bed four Good.
+- **Writing toward it**: the feeder (`var/passes/feeder/feed.py`) chooses half again as many songs as it wants, writes each on
+  paper (`tools/taste.py --rank`), and records two thirds of the batch from those the patterns lean to most and a third by lot
+  (`taste.choose`), so that what has not been heard keeps being tried.
+- **Said back**: `var/listen/taste.html` (`tools/taste.py --page`, written again at every feeder run): the patterns with what each
+  rests on, and for every Good what it did that other Goods did too.
+
+No pattern lets a song into the player or keeps one out, and none changes a rule of the composers: they choose which songs on
+paper are recorded first. On the player itself a Good song, once it has rested twelve hours, comes before songs never heard that
+suit the place as well (`forever.js`, GOOD_AHEAD).
+
 ## 0. The music sheet: the golden rule
 
 "The music sheet should be a separate concept and asset for every track, and updating it should be

@@ -170,7 +170,8 @@ def page(var: Path, state: dict, now: datetime.datetime) -> str:
              "<title>FreeRock: Listen Now</title><style>%s</style></head><body>" % STYLE,
              "<h1>Listen now</h1><p class='sub'>What is new, newest first, as of %s (written again whenever a bucket is built "
              "again). Other pages: <a href='/player'>the player</a> &middot; <a href='/now'>the phone page</a> &middot; "
-             "<a href='hear.html'>songs to hear</a> &middot; <a href='new.html'>the songs of the last days</a></p>" % now.strftime("%H:%M, %d %B")]
+             "<a href='hear.html'>songs to hear</a> &middot; <a href='new.html'>the songs of the last days</a> &middot; "
+             "<a href='taste.html'>what your Good and Bad say</a></p>" % now.strftime("%H:%M, %d %B")]
     labels = dict(STYLES)
     parts.append("<h2>In the player</h2>")
     for style, label in STYLES:
