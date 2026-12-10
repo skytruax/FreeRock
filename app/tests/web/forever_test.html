@@ -104,6 +104,7 @@ async function render(seconds, options) {
                                      { limiter: options.limiter === true, random: options.random || seeded(7), cue: options.cue,
                                        report: options.report, memory: options.memory, lend: options.lend === true });
   if (options.bad) await engine.setBad(options.bad);      // the takes the listener has called bad, as the page says them first
+  if (options.good) await engine.setGood(options.good);   // ...and good
   await engine.setTarget(options.target || mix(1));
   await engine.setBucket(bucket);
   await engine.start();
@@ -1319,6 +1320,34 @@ tests.pieceBadTake = async () => {
            later: [...new Set(left.engine.log.filter((entry) => entry.at > 12.5).map((entry) => "test/" + pieceOf(entry)[0] + "/1"))],
            quietest: quietest(left.data, 14, 38), typical: rms(left.data, 3, 8), late: left.engine.late,
            whileBad, afterwards: left.engine.status().pieces };
+};
+
+// A take the listener has called good (2026-12-10, Sky: "make sure the good bad thing matters on the player thats the only time ill really
+// give feedback"): rested (nothing of it begun for half a day, or never), it comes before songs never heard that suit the place as well;
+// heard tonight, it waits its turn as any song does, and never begins twice running.
+tests.pieceGoodTake = async () => {
+  const take = (name) => [
+    { id: name + "0", track: "test/" + name + "/1", story: "open", place: 0, then: name + "1", windows: 1 },
+    { id: name + "1", track: "test/" + name + "/1", story: "close", place: 1, phase: name + "0", windows: 1 }];
+  const wall = Date.now() / 1000;
+  // Each song that begins, in order: its opening piece, after another piece.
+  const begun = (run) => {
+    const order = [];
+    for (const entry of [...run.engine.log].sort((a, b) => a.at - b.at)) if (order[order.length - 1] !== pieceOf(entry)) order.push(pieceOf(entry));
+    return order.filter((piece) => piece.endsWith("0")).map((piece) => piece[0]);
+  };
+  const go = async (key, good, heard) => {
+    const kept = {};
+    for (const [track, ago] of Object.entries(heard || {})) kept[track] = [wall - ago];
+    const run = await render(100, { bucket: makePieces(key, [...take("a"), ...take("b"), ...take("c")]), tickEvery: 1.0, random: seeded(5),
+                                    good, memory: { load: () => kept, save: () => {} } });
+    return begun(run);
+  };
+  return { without: await go("goodnone", []),
+           first: { a: await go("gooda", ["test/a/1"]), b: await go("goodb", ["test/b/1"]), c: await go("goodc", ["test/c/1"]) },
+           rested: await go("goodrested", ["test/b/1"], { "test/b/1": 13 * 3600 }),
+           tonight: await go("goodtonight", ["test/b/1"], { "test/b/1": 3600 }),
+           restedOther: await go("goodother", ["test/b/1"], { "test/b/1": 13 * 3600, "test/a/1": 13 * 3600 }) };
 };
 
 // Pieces switched off in the middle of one: the music goes over to the loose phrases and stays there.

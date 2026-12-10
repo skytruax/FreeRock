@@ -153,6 +153,47 @@ def test_the_player_is_told_which_instrument_leads_a_song_and_a_bucket_of_before
     assert {piece["lead"] for piece in new.describe()["pieces"].values()} == {"fiddle"}
 
 
+def _history(folder: Path, revisions: list[tuple[str, str]], writer: dict) -> None:
+    """A music sheet with nothing in it but its writer and its history: (when, what) for each revision."""
+    (folder / "sheet.json").write_text(json.dumps({"beats": 4.0, "form": [], "parts": {}, "about": {"writer": writer},
+        "history": [{"revision": number, "when": when, "what": what} for number, (when, what) in enumerate(revisions, 1)]}),
+        encoding="utf-8")
+
+
+def test_a_song_says_the_day_its_sheet_was_written_and_the_day_it_was_reworked(tmp_path):
+    """(2026-12-10, Sky: "lets see what date each song was written on the player".)"""
+    folder = _stage(tmp_path, 1)
+    assert studio.dates_of(folder) == ("", "")                     # a take staged before the sheets were kept
+    _history(folder, [("2026-11-27T00:28:59", "written")], {"name": "take"})
+    assert studio.dates_of(folder) == ("2026-11-27", "")
+    _history(folder, [("2026-11-27T00:28:59", "written"), ("2026-12-02T10:00:00", "a voice put right"),
+                      ("2026-12-09T21:10:00", "reworked by the composer: 12 of 40 notes of its tunes moved")],
+             {"name": "compose", "rework": 3})
+    assert studio.dates_of(folder) == ("2026-11-27", "2026-12-09")  # the day of the revision that reworked it, not the last
+    _history(folder, [("2026-11-27T00:28:59", "written")], {"name": "compose", "rework": True})
+    assert studio.dates_of(folder) == ("2026-11-27", "")            # (not a revision's number)
+
+
+def test_the_player_is_told_when_a_song_was_written_and_a_bucket_of_before_says_nothing(tmp_path):
+    folder = _stage(tmp_path, 1)
+    old = _bucket(tmp_path, [folder])
+    assert {(piece["written"], piece["reworked"]) for piece in old.describe()["pieces"].values()} == {("", "")}
+    for piece in old.pieces.values():
+        del piece["written"], piece["reworked"]                  # a bucket of before
+    old._save()
+    assert {(piece["written"], piece["reworked"]) for piece in old.describe()["pieces"].values()} == {("", "")}
+    _history(folder, [("2026-11-27T00:28:59", "written"), ("2026-12-09T21:10:00", "reworked by the composer")],
+             {"name": "compose", "rework": 2})
+
+    new, done = pieces.build_beside(tmp_path, "warcraft")
+
+    assert (done["put"], done["taken"]) == (1, 1)                 # told anew, its recordings as they were
+    told = new.describe()["pieces"]
+    assert len(told) == 5 and {(piece["written"], piece["reworked"]) for piece in told.values()} == {("2026-11-27", "2026-12-09")}
+    again = forever.Bucket(new.root, "all", "warcraft", 80, "D minor")          # as the server will read it
+    assert {(piece["written"], piece["reworked"]) for piece in again.pieces.values()} == {("2026-11-27", "2026-12-09")}
+
+
 def test_pieces_cut_before_stamps_were_kept_are_taken_only_if_nothing_was_staged_since(tmp_path, monkeypatch):
     settled, fresh = _stage(tmp_path, 1), _stage(tmp_path, 2)
     with monkeypatch.context() as patched:

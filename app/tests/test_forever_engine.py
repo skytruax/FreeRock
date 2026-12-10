@@ -755,6 +755,24 @@ async def test_a_take_the_listener_called_bad_is_passed_over_and_left_where_it_i
     assert (bad["whileBad"], bad["afterwards"]) == (2, 4)
 
 
+async def test_a_take_the_listener_called_good_comes_back_on_another_evening_and_never_twice_running(results):
+    """(2026-12-10, Sky: "make sure the good bad thing matters on the player thats the only time ill really give feedback": Good had been
+    shown and kept, and the player chose as if nothing had been said.)"""
+    good = of(results, "pieceGoodTake")
+    runs = [good["without"], *good["first"].values(), good["rested"], good["tonight"], good["restedOther"]]
+    for run in runs:
+        assert len(run) >= 5 and set(run) == {"a", "b", "c"}, run
+        assert all(one != two for one, two in zip(run, run[1:])), "a song began twice running: %s" % run
+        assert max(run.count(name) for name in "abc") - min(run.count(name) for name in "abc") <= 1, "one song was heard more than its turn: %s" % run
+    # Never heard, the one called good comes first of three that suit the place alike, whichever it is.
+    assert [good["first"][name][0] for name in "abc"] == ["a", "b", "c"]
+    # Rested (heard half a day ago and more), before songs never heard; heard an hour ago, after them.
+    assert good["rested"][0] == "b"
+    assert sorted(good["tonight"][:2]) == ["a", "c"] and good["tonight"][2] == "b"
+    # A song not called good, heard as long ago, still comes after the ones never heard.
+    assert good["restedOther"][:3] == ["b", "c", "a"]
+
+
 async def test_pieces_can_be_switched_off_in_the_middle_of_one(results):
     off = of(results, "pieceOff")
     assert off["looseAt"] is not None and off["looseAt"] <= 9.2 + 2.2, "the piece went on after pieces were switched off"

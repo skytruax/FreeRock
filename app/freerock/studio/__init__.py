@@ -205,6 +205,23 @@ def _checksum(path: Path) -> str:
         return hashlib.file_digest(handle, "blake2b").hexdigest()
 
 
+def dates_of(folder: Path) -> tuple[str, str]:
+    """The day a take's sheet was first written and, where an old song was reworked by the composer, the day of that rework
+    (its sheet's history: the first revision's `when`; the revision `about.writer.rework` names), as YYYY-MM-DD; "" for what a
+    take does not have (a take staged before sheets were kept has neither). (2026-12-10, Sky: "lets see what date each song was
+    written on the player".)"""
+    path = Path(folder) / "sheet.json"
+    if not path.is_file():
+        return "", ""
+    sheet = json.loads(path.read_text(encoding="utf-8"))
+    history = sheet.get("history") or []
+    written = str(history[0].get("when", ""))[:10] if history else ""
+    rework = ((sheet.get("about") or {}).get("writer") or {}).get("rework")
+    counted = isinstance(rework, int) and not isinstance(rework, bool) and 1 <= rework <= len(history)
+    reworked = str(history[rework - 1].get("when", ""))[:10] if counted else ""
+    return written, reworked
+
+
 def stamp_of(folder: Path, meta: dict[str, Any]) -> str:
     """What a staged track's pieces are cut from, and how: its recordings, where they are cut and how loud they are put in.
     The same track staged again with the same audio has the same stamp; what it is called and what it is for have no part
@@ -273,13 +290,15 @@ def import_track(bucket: forever.Bucket, folder: Path, before: Before | None = N
     whole = edges[-1]
     stamp = stamp_of(folder, meta)
     lead, sounds, band = lead_of(folder), sounds_of(folder), band_of(folder)
+    written, reworked = dates_of(folder)
 
     def told(section: dict[str, Any]) -> dict[str, Any]:
         return {"title": "%s (%s)" % (meta["title"], section["story"]), "tonic": section.get("tonic", meta["tonic"]),
                 "story": section["story"], "moods": meta["moods"], "role": meta["role"], "serves": meta["serves"],
                 "follow": meta.get("follow") or {}, "floor": (meta.get("floor") or {}).get(section["story"], {}),
                 "track": source, "source": source, "credit": meta.get("credit", ""), "family": "%s/%s" % (meta["style"], meta["family"]),
-                "light": bool(meta.get("light")), "settings": meta.get("settings") or [], "lead": lead, "sounds": sounds, "band": band}
+                "light": bool(meta.get("light")), "settings": meta.get("settings") or [], "lead": lead, "sounds": sounds, "band": band,
+                "written": written, "reworked": reworked}
 
     kept = before.unchanged(source, folder, stamp, [last - first for first, last in zip(edges, edges[1:])]) if before else []
     if kept:

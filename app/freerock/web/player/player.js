@@ -122,6 +122,7 @@
                                                        lend: lendAsked() });
       engine.setVolume(volume());
       await engine.setBad(Array.from(standing.bad));      // before the first song is chosen: none of them is one called bad
+      await engine.setGood(Array.from(standing.good));    // ...and the good ones come round sooner
       if (target) await engine.setTarget(target);
     }
     await engine.setBucket(bucket);
@@ -139,14 +140,17 @@
     await engine.start();
   }
 
-  // What the bucket holds: written pieces, each kept as its parts.
+  // What the bucket holds: songs, each played whole (2026-12-04: all five channels of one take), chosen for the place and the
+  // moment. (2026-12-10, Sky: "it says some text that feels old": it said "a song that never ends ... written pieces, strung
+  // together", from before songs were played whole.)
   function musicLine() {
     if (!playing) return;
-    const clips = engine && engine.bucket ? Array.from(engine.bucket.clips.values()) : playing.clips;
-    const pieces = new Set(clips.filter((clip) => clip.piece).map((clip) => clip.piece)).size;
+    const described = engine && engine.bucket && engine.bucket.pieces ? Object.values(engine.bucket.pieces) : [];
+    const songs = new Set(described.map((meta) => meta && meta.track).filter(Boolean)).size;
     const style = playing.style || playing.genre;
-    $("music").textContent = "A song that never ends (" + style + "): " + pieces + " written pieces, strung together"
-      + " for the kind of place you are in and what is happening there.";
+    $("music").textContent = songs
+      ? style + ": " + songs + " songs, each played whole, chosen for the kind of place you are in and what is happening there."
+      : style + ": the songs are loading.";
   }
 
   function show(message) {
@@ -179,6 +183,7 @@
       // The verdicts that stand, all of them: a take called bad is left on the look that follows and not chosen again.
       standing = { good: new Set(message.good || []), bad: new Set(message.bad || []) };
       if (engine) await engine.setBad(message.bad || []);
+      if (engine) await engine.setGood(message.good || []);
     }
     else if (message.type === "target") {
       target = message.target;
@@ -250,10 +255,25 @@
     return piece.story && title.endsWith(ending) ? title.slice(0, -ending.length) : title;
   }
 
+  function day(iso) {
+    const [year, month, date] = String(iso || "").split("-").map(Number);
+    if (!year || !month || !date) return "";
+    return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1] + " " + date + ", " + year;
+  }
+
+  function when(piece) {
+    const written = day(piece.written), reworked = day(piece.reworked);
+    if (reworked) return "first written " + (written || "before the sheets were kept") + ", reworked " + reworked;
+    return written ? "written " + written : "";
+  }
+
   function showSong(piece) {
     const sounding = piece && piece.track ? { track: piece.track, title: songTitle(piece) } : null;
     const stands = !sounding ? null : standing.good.has(sounding.track) ? "good" : standing.bad.has(sounding.track) ? "bad" : null;
     $("song").textContent = sounding ? sounding.title : "No song is sounding";
+    // When it was written (2026-12-10, Sky: "lets see what date each song was written on the player"): its sheet's first day,
+    // and for an old song reworked by the composer the day of that rework.
+    $("songWhen").textContent = sounding ? when(piece) : "";
     for (const verdict of ["good", "bad"]) {
       $(verdict).disabled = !sounding;
       $(verdict).setAttribute("aria-pressed", stands === verdict ? "true" : "false");

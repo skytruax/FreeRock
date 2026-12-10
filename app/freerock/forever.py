@@ -300,8 +300,10 @@ class Bucket:
                   follow: dict[str, list[str]] | None = None, floor: dict[str, float] | None = None,
                   track: str = "", after: str = "", gain_db: float | None = None, source: str = "",
                   credit: str = "", family: str = "", light: bool = False, settings: tuple[str, ...] | list[str] = (),
-                  lead: str = "", sounds: tuple[str, ...] | list[str] = (), band: str = "", stamp: str = "") -> str:
-        """Puts a piece of written music in the bucket and returns its id.
+                  lead: str = "", sounds: tuple[str, ...] | list[str] = (), band: str = "", stamp: str = "",
+                  written: str = "", reworked: str = "") -> str:
+        """Puts a piece of written music in the bucket and returns its id. (`written`: the day its song's sheet was first written;
+        `reworked`: the day an old song was reworked, where it was: what the player says beside the title, 2026-12-10.)
 
         A piece is music that was written as a whole and is kept as its parts: `parts` holds one
         recording for each channel that plays in it (and, where the writer made them, for more
@@ -404,7 +406,8 @@ class Bucket:
             "serves": sorted(set(int(tier) for tier in serves)), "bar_frames": float(bar_frames), "bars": int(bars),
             "frames": int(whole), "windows": count, "tonic": tonic, "follow": follow or {}, "floor": floor or {},
             "source": source, "credit": credit, "family": family, "light": bool(light), "settings": list(settings),
-            "lead": lead, "sounds": list(sounds), "band": band, "created": time.time(), "place": place, "stamp": stamp})
+            "lead": lead, "sounds": list(sounds), "band": band, "created": time.time(), "place": place, "stamp": stamp,
+            "written": written, "reworked": reworked})
 
     def _seat(self, track: str, after: str, stamp: str, title: str) -> tuple[int, str]:
         """Where in its track a piece to be put in stands, and its id."""
@@ -600,7 +603,7 @@ class Bucket:
                     "title", "track", "next", "story", "moods", "role", "serves", "bar_frames", "bars", "frames",
                     "windows", "tonic", "follow", "floor", "family", "light")}, place=piece.get("place"),
                     settings=piece.get("settings") or [], lead=piece.get("lead") or "", sounds=piece.get("sounds") or [],
-                    band=piece.get("band") or "")
+                    band=piece.get("band") or "", written=piece.get("written") or "", reworked=piece.get("reworked") or "")
                     for piece_id, piece in self.live_pieces().items()},
                 "free_share": FREE_SHARE,
                 "clips": [self.brief(clip) for clip in self.live()]}

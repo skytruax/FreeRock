@@ -123,6 +123,15 @@
   const HEARD_TAU = 21600;     // ...falling away over some six hours: what was heard tonight weighs, last night's hardly
   const SISTER_FOR = 7200;     // a sister family (the same character's other tune) heard in this while...
   const SISTER_OFF = 0.8;      // ...counts this much against: to an ear nearly the same tune
+  // (2026-12-10, Sky: "make sure the good bad thing matters on the player thats the only time ill really give feedback".) A take
+  // called good comes back on another evening: once it has rested (nothing of its family begun here for GOOD_REST) it counts
+  // GOOD_AHEAD for it, in place of all that having been heard counts against a song (_rotation). So it comes before the songs
+  // never heard that suit the place as well or nearly (one that lists the place's kind but was not written for it first is 0.2
+  // off; a step of shade 0.18); never before one written for the moment (the role counts 10), nor out of the turn of light and
+  // heavy (TURN). Within its rest it is reckoned as any song is: Good never has a song heard twice running, nor more often in an
+  // evening than the others (a flat pull had: with every song of a place heard, the liked one came round again at once).
+  const GOOD_REST = 12 * 3600;
+  const GOOD_AHEAD = 0.5;
   // A song led by the instrument that led the last one counts this much against it, and by what led the one before that, half
   // as much ("make sure to switch up the instruments from song to song so theres variety", 2026-11-23): more than a piece of
   // the place's second kind counts against one of its first, less than a piece written for other ground.
@@ -207,6 +216,7 @@
       this.cue = options.cue && options.cue.track ? { track: String(options.cue.track), at: options.cue.at } : null;
       this.cueSpent = options.cueSpent || null;       // told once the cue is spent, so that the page can forget it
       this.bad = new Set();      // the takes the listener has called bad, by track: not played (see setBad)
+      this.good = new Set();     // the takes the listener has called good, by track: chosen sooner where they fit (see setGood)
       this.begun = new Map();
       if (this.memory) {
         const offset = ctx.currentTime - Date.now() / 1000;
@@ -523,6 +533,14 @@
 
     _isBad(meta) { return Boolean(meta && meta.track) && this.bad.has(meta.track); }
 
+    // The takes the listener has called good, by track: one that has rested comes before songs never heard that suit the place
+    // as well (GOOD_REST, GOOD_AHEAD: see _rotation).
+    setGood(tracks) {
+      return this._serial(async () => { this.good = new Set(tracks || []); });
+    }
+
+    _isGood(meta) { return Boolean(meta && meta.track) && this.good.has(meta.track); }
+
     // Phrases that have been banned: they finish the pass they are in and are not chosen again.
     dropClips(key, ids) {
       if (this.pending && this.pending.key === key) {
@@ -812,7 +830,9 @@
       const now = this.ctx.currentTime, family = Forever.family(meta), kind = this._kind(family);
       let cost = 0;
       const own = this.begun.get(family);
-      if (own && own.length) {
+      const last = own && own.length ? Math.max(...own) : -Infinity;
+      if (this._isGood(meta) && now - last >= GOOD_REST) cost -= GOOD_AHEAD;          // called good, and rested
+      else if (own && own.length) {
         cost += HEARD;
         for (const at of own) cost += HEARD_LATELY * Math.exp(-Math.max(0, now - at) / HEARD_TAU);
       }
@@ -2355,6 +2375,7 @@
       if (this.group && this.group.piece) {
         const group = this.group, meta = group.piece.meta;
         piece = { id: group.piece.id, title: meta.title, story: meta.story, track: meta.track, role: meta.role,
+                  written: meta.written || "", reworked: meta.reworked || "",             // (when its sheet was written: the page says)
                   at: Math.max(this.ctx.currentTime - group.origin, 0), of: group.piece.seconds,
                   // For the server's record of what was heard: where in its song the piece stands, and the take each
                   // channel comes from (channel -> track).
