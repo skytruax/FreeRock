@@ -422,6 +422,7 @@ class Hook:
     rhythm: tuple = ()
     first: list = field(default_factory=list)       # the eight bars of the first half of a song
     second: list = field(default_factory=list)      # ... and of its second half
+    reached: bool = False                           # its development made again to reach its high point (`_reaching`)
 
     @property
     def low(self) -> int:
@@ -526,13 +527,19 @@ def _sung(rng: random.Random, loop: Loop, centre: int, unlike: tuple) -> Hook:
     if not tried:
         raise ValueError("No sung hook came out over %s" % (chords,))
     tried.sort(key=lambda each: each[0])
-    _, line, rhythm = tried[0]
-    line = accents(line)
-    way = rng.choice(("held", "sequence"))
-    hook = Hook("sung", bars, way, centre, line, [], [], rhythm=rhythm)
-    hook.answer = _answer_sung(rng, hook, loop)
-    hook.development = _develop_sung(rng, hook, loop)
-    return hook
+    # The most catchy, unless its development cannot reach its high point (`_develop_sung`): then the next that can.
+    first = None
+    for _, line, rhythm in tried:
+        line = accents(line)
+        way = rng.choice(("held", "sequence"))
+        hook = Hook("sung", bars, way, centre, line, [], [], rhythm=rhythm)
+        hook.answer = _answer_sung(rng, hook, loop)
+        hook.development = _develop_sung(rng, hook, loop)
+        if max(note[2] for note in hook.development) >= max(note[2] for note in hook.statement):
+            hook.reached = hook.reached or first is not None
+            return hook
+        first = first or hook
+    return first
 
 
 def echo(call: tuple) -> tuple:
@@ -607,7 +614,55 @@ def _answer_sung(rng: random.Random, hook: Hook, loop: Loop) -> list:
 
 def _develop_sung(rng: random.Random, hook: Hook, loop: Loop) -> list:
     """The development: the hook's call, and then the call again a third higher (or a fourth, or a step), its last note
-    held: a sequence that climbs to a high point over the hook's own. A four-bar hook's second call is the one lifted."""
+    held: a sequence that climbs to a high point over the hook's own (`_climbing`). It never stays under the hook's high
+    point: where what climbs would (the call, said over the bars the development is said on, lies lower than the hook's
+    own), it is made again to reach it (`_reaching`)."""
+    made = _climbing(rng, hook, loop)
+    top = max(note[2] for note in hook.statement)
+    if max(note[2] for note in made) >= top:
+        return made
+    reached = _reaching(hook, loop, top)
+    if reached is None:
+        return made
+    hook.reached = True
+    return reached
+
+
+def _reaching(hook: Hook, loop: Loop, top: int) -> list | None:
+    """A development that reaches the hook's high point (`top`, a step of the scale), where the one that climbs does not
+    (2026-12-10: Hammerfall II's stood two steps under it, its call lying low over the chords of the development's bars):
+    the call again a third higher (or a fourth, a step, a fifth), its high point the hook's own; else the hook's first
+    half kept and its second, the landing, lifted a third (a fourth, a step, a fifth), its last note held. The line is put
+    right as a whole, or else with the half it keeps left as it was said and only what is lifted put right. The high
+    point is in what is lifted, and the line keeps the rule. None where neither does."""
+    bars = hook.bars
+    at_bar = PHRASE - 2 * bars if bars == 2 else 0
+    chords = loop.chords(at_bar, bars)
+    said = fit(hook, hook.statement, loop, at_bar)
+    lifted_bar = bars - 1
+    call = [note for note in said if (lifted_bar - 1) * BAR <= note[0] < lifted_bar * BAR]
+    kept = [note for note in said if note[0] < lifted_bar * BAR]
+    landing = [note for note in said if note[0] >= lifted_bar * BAR]
+    span = SUNG.span + 2
+    for second, later in ((call, BAR), (landing, 0)):
+        if not second:
+            continue
+        for lift in (2, 3, 1, 4):
+            again = [(at + later, length, step + lift, loud) for at, length, step, loud in second]
+            at, length, step, loud = again[-1]
+            again[-1] = (at, max(length, (lifted_bar + 1) * BAR - 2 - at), step, loud)
+            whole = mend(kept + again, chords, loop)
+            lifted = mend(again, chords, loop)
+            for made in (whole, kept + lifted if lifted is not None else None):
+                if made is None or faults(made, chords, loop, span=span, repeats=SUNG.repeats):
+                    continue
+                if max(note[2] for note in made) >= top and max(note[2] for note in made[len(kept):]) == max(note[2] for note in made):
+                    return accents(made)
+    return None
+
+
+def _climbing(rng: random.Random, hook: Hook, loop: Loop) -> list:
+    """The development as it climbs (see `_develop_sung`). A four-bar hook's second call is the one lifted."""
     bars = hook.bars
     at_bar = PHRASE - 2 * bars if bars == 2 else 0
     chords = loop.chords(at_bar, bars)

@@ -15,7 +15,8 @@ and the bucket, is as it was.
      landing), a riff (a cell of the chord's notes over a three-three-two), or a hard song's riff in its family's way.
      Every note on a beat or longer than an eighth is a note of its chord; the others pass or turn. One leap or a
      syncopation of its own, three to six pitches, one high point. Its answer comes down to a long root; its development,
-     the second half of the song's, says the call again a third higher to a new high point.
+     the second half of the song's, says the call again a third higher to a new high point, and never stays under the
+     hook's own (since 2026-12-10: made again to reach it, or the next most catchy hook taken, `material._reaching`).
    - The phrase is eight bars: A A' A B, or A B where the hook is four bars; in the second half of a song A A' V B (or V B).
      Over other chords than its own a statement keeps its rhythm and as many of its notes as the rule lets it, or moves
      with the root, whichever keeps more; every section starts at the top of the loop, so a phrase is the same notes
@@ -29,7 +30,10 @@ and the bucket, is as it was.
    eighths, the last beat empty); the drop has everything, the second synth from its half; the second theme is the
    breakdown (no kick, the pad and the hook's development alone); the last drop is the fullest; the close lets the layers
    go in the reverse of the order they came in. One energy rises to one moment, the last drop. A fight keeps its kick
-   through its second theme; a calm song (an inn, a camp, a night) has no roll, riser or second synth.
+   through its second theme; a calm song (an inn, a camp, a night) has no roll, riser or second synth. Since 2026-12-10
+   the arc is read off the sheet (`arc_faults`, from club.write): where its busiest eight bars would not be in the last
+   drop, or the last drop would not stand over the first, the take is written again with its last drop given what the
+   drops before it lack (LIFTS: the hats open, both percussion figures, the stabs over the arpeggio).
 3. THE PLAYERS (`arrange.Song.cast`): the act's own instruments (or the palette's, for House's own act), each line written
    in its player's range, whole; nothing is folded or swapped afterwards.
 4. PLAYING: how hard each note is by the section's energy and its role; the hook swelling to its high point, the drums
@@ -42,7 +46,7 @@ a sheet says which wrote it (`about["writer"]`).
 """
 from __future__ import annotations
 
-from .arrange import EDITION, NAME, Song
+from .arrange import EDITION, LIFTS, NAME, Song, arc_faults
 
 
 def write(fam, take: int) -> Song:
@@ -50,4 +54,4 @@ def write(fam, take: int) -> Song:
     return Song(fam, take)
 
 
-__all__ = ["EDITION", "NAME", "Song", "write"]
+__all__ = ["EDITION", "LIFTS", "NAME", "Song", "arc_faults", "write"]

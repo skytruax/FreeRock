@@ -974,8 +974,12 @@ def _write(name: str, take: int, written=None) -> Sheet:
     """A House take's music sheet, its first draft: what the writer asks to be played (`house_composer`: the composer,
     studio.compose.house, which hands its notes over as they are written; or the old writer, studio.house, taken down as it
     writes, `listen`), every part with its effect marks. Each part's low-pass follows its notes' brightness as the track
-    opens and closes (`cutoff`), and its high-pass where the form takes the bottom away (`thinning`)."""
+    opens and closes (`cutoff`), and its high-pass where the form takes the bottom away (`thinning`). The composer's arc is
+    read off the parts as the sheet carries them (`arc_faults`): where it would not rise to the last drop, the take is
+    written again, its hook as it was, with its last drop given what the drops before it lack (the composer's LIFTS, one
+    after the other); an error where none of them is enough."""
     fam = house.family(name)
+    composer = None
     if written is not None or house_composer() == "compose":
         from .compose import house as composer
         track = composer.write(fam, take) if written is None else written
@@ -991,6 +995,40 @@ def _write(name: str, take: int, written=None) -> Sheet:
     act = act_of(fam, take)
     form = [dict({"story": story, "first": first, "bars": count}, **({"breakdown": True} if track.broken(story, first) else {}))
             for story, first, count in track.sections]
+    parts, machine = _parts(fam, track, heard, act, form, calm)
+    lift, mended = 0, []
+    if composer is not None:
+        wrong = [each for each in composer.arc_faults(parts, form) if not each.startswith("theme")]
+        while wrong and lift + 1 < len(composer.LIFTS):
+            lift += 1
+            track = composer.Song(fam, take, hook=track.hook, lift=lift)
+            heard = track.heard()
+            parts, machine = _parts(fam, track, heard, act, form, calm)
+            wrong = [each for each in composer.arc_faults(parts, form) if not each.startswith("theme")]
+        if wrong:
+            raise ValueError("house/%s/%d: its arc does not rise to its last drop with %s: %s" % (name, take, composer.LIFTS[lift], "; ".join(wrong)))
+        if track.hook.reached:
+            mended.append("its development made again to reach its hook's high point")
+        if lift:
+            mended.append("its last drop given what the drops before it lack: %s" % composer.LIFTS[lift])
+    if not calm:
+        harsher(parts, form)
+    meta = track.meta()
+    about = {"meta": meta, "frames": track.frames, "kick": bool(track.kick), "role": fam.role, "calm": calm, "seed": track.seed,
+             "machine": machine, "hard": fam.hard, "sounds": act, "writer": writer}
+    if lift:
+        about["lift"] = lift
+    if mended:
+        about["mended"] = mended
+    sheet = Sheet(style="house", family=name, take=take, title=meta["title"], tempo=float(house.BPM), beats=4.0, form=form, parts=parts,
+                  about=about, airs=[asdict(air) for air in heard.airs])
+    sheet.revised("the first draft", "written by %s (%s, %s)%s" % (who, fam.palette, fam.groove, "".join("; " + each for each in mended)), by="the writer")
+    return sheet
+
+
+def _parts(fam: house.Family, track, heard: Heard, act: str, form: list[dict], calm: bool) -> tuple[dict[str, dict[str, Voice]], str]:
+    """A take's parts as the sheet carries them, every one with its effect marks, and its drums (each its own part), all
+    but the bass's harsh twin (`harsher`); and the drum machine they are played on."""
     parts: dict[str, dict[str, Voice]] = {channel: {} for channel in forever.CHANNELS}
     roles = parts_of_the_lead(heard, track.sections, outside=bool(fam.hook))
     cut = ACTS[act].cut if act else ()
@@ -1047,18 +1085,10 @@ def _write(name: str, take: int, written=None) -> Sheet:
             if voice in sounds.HOUSE_LEADS:
                 accented(other.notes, form, hammered=track.hammered)
             parts[channel]["%s %s%s" % (table, sound, suffix)] = other
-    if not calm:
-        harsher(parts, form)
     machine = (ACTS[act].machine if act else "") or (heard.hits[0][1] if heard.hits else "")
     for drum, _, at, level, _ in heard.hits:
         parts["drums"].setdefault(drum, Voice(drums=True, instrument="house kit " + machine)).notes.append(Note(at / BEAT, 0.25, 36, level))
-    meta = track.meta()
-    about = {"meta": meta, "frames": track.frames, "kick": bool(track.kick), "role": fam.role, "calm": calm, "seed": track.seed,
-             "machine": machine, "hard": fam.hard, "sounds": act, "writer": writer}
-    sheet = Sheet(style="house", family=name, take=take, title=meta["title"], tempo=float(house.BPM), beats=4.0, form=form, parts=parts,
-                  about=about, airs=[asdict(air) for air in heard.airs])
-    sheet.revised("the first draft", "written by %s (%s, %s)" % (who, fam.palette, fam.groove), by="the writer")
-    return sheet
+    return parts, machine
 
 
 def harsher(parts: dict[str, dict[str, Voice]], form: list[dict]) -> None:

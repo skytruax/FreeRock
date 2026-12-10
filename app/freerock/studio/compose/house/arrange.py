@@ -72,6 +72,15 @@ DRUM_LAYERS = ("kick", "back", "hats", "open", "perc1", "perc2", "ride")
 # How loud each part plays where it is loudest, as the old writer's levels (the desk sets every voice against the others of
 # its channel by these, and rides each four bars by them).
 LEVEL = {"big": 0.62, "soft": 0.44, "late": 0.4, "stabs": 0.2, "arp": 0.22, "bass": 0.5, "pad": 0.2}
+# What a last drop is given, in turn, where the arc as the sheet carries it would not rise to it (`arc_faults`, club.write
+# asks): 1, the hats open (the open hat on the off-beat, which a calm song's drops are not given); 2, both of the place's
+# percussion figures through it as well, where the drops take turns with them; 3, the chords' other voice comes in too
+# (stabs over the arpeggio). Nothing is taken out of a drop before it.
+# (2026-12-10: a calm song's drops carry the same layers, so its last drop stood no more than a fiftieth over its first, or
+# under it, in 21 of 132 takes of inns and camps read and one of 77 nights'; and a drop before the last has a block of turned
+# hats the last never has, where Pressure Drop's busiest eight bars were.)
+LIFTS = ("", "the hats open", "the hats open and both percussion figures stay",
+         "the hats open, both percussion figures stay and the chords' other voice comes in")
 STAB_LIKE = ("stab", "brass", "piano", "keys", "pluck", "string", "marimba", "harp", "oud", "bell", "glass")
 ARP_LIKE = ("pluck", "harp", "bell", "glass", "marimba", "string", "oud", "keys", "piano", "stab", "brass")
 PAD_FLOOR = {False: 48, True: 40}               # the pad's lowest note: C3, a hard song's drone from E2
@@ -107,6 +116,44 @@ class Bar:
         return (self.inside % 8 == 7 or (self.inside == self.count - 1 and self.count % 8)) and self.building < 0
 
 
+def arc_faults(parts: dict, form: list[dict]) -> list[str]:
+    """Where a sheet's arc does not rise to one moment, the last drop (an empty list where it does). How much is going on in
+    each bar is read off the parts as the sheet carries them (`parts`: by channel, each part's notes with their start and
+    length in beats and how loud; each drum its own part): over every part, the loudest note sounding in that bar. The
+    eight bars with the most going on are in the last drop; the last drop has more going on than the first (by a
+    fiftieth); the first theme less than the first drop; a breakdown less than six tenths of the last drop."""
+    bars = sum(int(section["bars"]) for section in form)
+    level = [0.0] * bars
+    for channel, voices in parts.items():
+        for voice in voices.values():
+            loudest: dict[int, float] = {}
+            for note in voice.notes:
+                first = int(note.start // 4.0)
+                last = first if channel == "drums" else int((note.start + max(note.length, 0.01) - 1e-6) // 4.0)
+                for bar in range(first, min(last, bars - 1) + 1):
+                    loudest[bar] = max(loudest.get(bar, 0.0), note.loud)
+            for bar, loud in loudest.items():
+                level[bar] += loud
+    drops = [section for section in form if section["story"] == "moment"]
+    if not drops or bars < 8:
+        return []
+    mean = lambda section: sum(level[section["first"]:section["first"] + section["bars"]]) / section["bars"]      # noqa: E731
+    out = []
+    _, at = max((sum(level[k:k + 8]), k) for k in range(bars - 7))
+    last = drops[-1]
+    if not last["first"] <= at + 4 < last["first"] + last["bars"]:
+        out.append("busiest: bars %d to %d, not in the last drop (%d to %d)" % (at + 1, at + 8, last["first"] + 1, last["first"] + last["bars"]))
+    if len(drops) > 1 and not mean(last) >= 1.02 * mean(drops[0]):
+        out.append("last drop: %.3f against the first's %.3f" % (mean(last), mean(drops[0])))
+    theme = next((section for section in form if section["story"] == "theme"), None)
+    if theme is not None and not mean(theme) < mean(drops[0]):
+        out.append("theme: the first %.3f against the first drop's %.3f" % (mean(theme), mean(drops[0])))
+    for section in form:
+        if section.get("breakdown") and not mean(section) < 0.6 * mean(last):
+            out.append("breakdown at bar %d: %.3f against the last drop's %.3f" % (section["first"] + 1, mean(section), mean(last)))
+    return out
+
+
 _HOOKS: dict[tuple[str, int], material.Hook] = {}
 
 
@@ -128,8 +175,9 @@ class Song:
     `sections`, `broken`, `seed`, `changes`, `meta()`, `frames`, `kick`, `hammered`, and its notes as `heard()`. `hook`:
     the take's hook where it is given (an old song's own, reworked: studio.rework); else the composer writes it."""
 
-    def __init__(self, fam: house.Family, take: int, hook: material.Hook | None = None):
+    def __init__(self, fam: house.Family, take: int, hook: material.Hook | None = None, lift: int = 0):
         self.family, self.take = fam, take
+        self.lift = lift                    # what the last drop is given that the drops before it lack (LIFTS)
         self.palette = palette_of(fam)
         self.loop = material.Loop(fam)
         self.changes = self.loop.changes
@@ -224,6 +272,11 @@ class Song:
         basses = [each for each in palette["bass"] if not (self.act and each == "sub")] or ["saw"]
         self.names["bass"] = ("bass", rng.choice(basses))
         self.names["pad"] = ("pad", rng.choice(list(palette["pad"])))
+        # The chords' other voice, for a last drop given it (LIFTS): stabs where the take has an arpeggio. (Where it has
+        # stabs it has no arpeggio to bring in: that is when the arpeggio's rule above refuses one.)
+        self.other_keys = ""
+        if self.lift >= 3 and self.has_arp:
+            self.names["stabs"], self.other_keys = ("keys", stab), "stabs"
         self.players: dict[str, str] = {}
         self.reach: dict[str, tuple[int, int]] = {}
         for layer, (table, sound) in self.names.items():
@@ -394,6 +447,12 @@ class Song:
                     layers.add("late")
                 if ride and bar.last_drop and inside >= count // 2:
                     layers.add("ride")
+                if bar.last_drop and self.lift >= 1:
+                    layers.add("open")                       # the hats open (the off-beat open hat a calm drop is not given)
+                if bar.last_drop and self.lift >= 2:
+                    layers |= {"perc1", "perc2"}             # both of the place's figures, not turning
+                if bar.last_drop and self.lift >= 3:
+                    layers.add("other keys")                 # the chords' other voice comes in
                 bar.hats = "turned" if (inside // 16) % 2 == 1 and not bar.last_drop else "drop"
                 bar.bass = "second" if (count >= 16 and inside >= count // 2) else "first"
                 if bar.dropped_out:
@@ -836,7 +895,7 @@ class Song:
                 bright = 0.4 + 0.6 * bar.building ** 2
             # Stabs where the act has them; in a breakdown, a breath and a calm song's open, the arpeggio where there is one.
             use_arp = "arp" in self.names
-            use_stabs = "stabs" in self.names
+            use_stabs = "stabs" in self.names and (self.other_keys != "stabs" or "other keys" in bar.layers)
             if use_stabs:
                 strokes = figure
                 if bar.building >= 0 and bar.count - bar.inside <= 2 and not self.calm and not self.low:
