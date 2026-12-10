@@ -767,7 +767,7 @@ every kind of place.
 | | Warcraft and Knight Rock | House |
 |---|---|---|
 | Character: a kind of track | `orchestra.Character` in `orchestra.CHARACTERS`: 207, of which 163 Warcraft and 44 Knight Rock | none; palettes by kind of place (`house.PALETTES`) |
-| Family: the changes | `orchestra.Family`, from `orchestra.family(character, seed, name, title)`: key, tempo, metre, lift, the chord under every bar, part lengths and levels | `house.Family` in `house.PLAN` (126): tonic, loop, five lengths, kick pattern, swing, drum machine, palette |
+| Family: the changes | `orchestra.Family`, from `orchestra.family(character, seed, name, title)`: key, tempo, metre, lift, the chord under every bar, part lengths and levels | `house.Family` in `house.PLAN` (316): tonic, loop, five lengths, kick pattern, swing, drum machine, palette |
 | Take: one band playing it | `orchestra.Take(fam, take)`: tunes, figures, bass, drums and players, from its own seed | `house.Take(fam, take)`: sounds and ways chosen in turn (`Take.pick`) |
 
 A character's fields: `kinds`, `role`, `light`, `serves` (what it is for, 2.6); `modes`, `bpm`,
@@ -2556,6 +2556,22 @@ are heavy; a camp or a night is light where its sibling is heavy and heavy where
 and heavy take turns). Some take a kind's palette for their colour: the desert's oud for Mint Tea and
 the tomb under the sand, the coast's harp and the sea for the harbour inn, the snow's bells for the
 fishing camp, the deep coast for the black water at night.
+
+*Where the evenings are spent* (2026-12-10: forty more, 316; "thats not enough songs in a zone long enough its repetitive
+and thats how the game works"). In the kinds of place played in lately a town, an inn, a cave, a night or a camp had one to
+three dark families on a four on the floor or an inn's half time (the kicks of every House song said Good to), and their
+takes came round. Forty dark families, each for two or three of frozen, highland, regal, pastoral, coast and haunted, so that
+one family serves several places: towns (Crooked Steeple, Slate Roofs, Mason's Row, Chandler's Wharf, Snowbound Gate, Black
+Spire, Gutting Shed, Pillory), inns (Drovers' Bench, Barred Shutters, Frosted Panes, Cold Supper, Bosun's Table, Tarred
+Hands, Snuffed Wick, Wet Wool), caves (Root Cellar, Pit Props, Chain Room, Contraband, Rime Crypt, Culvert, Cistern), nights
+(Lamplighter, Barn Owl, Wrack Line, Grave Frost, Mooring Lines, Iced Fountain, Corpse Cart), camps (Windbreak, Ditch Fire,
+Snow Hole, Ship's Ribs), storms (Hail Front, Freezing Spray) and walks (Crow Field, Burnt Mill, Whiteout, Press Gang). They
+are what the songs said Good to are: at 110, over a loop of four chords in minor, dorian or phrygian, on the deep and dark
+palettes, every take by an act given out for its moment (`club.act_of`: a family's place in the plan decides which act plays
+which take, so the calm ones were put in the order that gives the harbor's inn and night the bazaar and three haunted
+ones the chamber strings); six calm ones are after hours, at 105 to 110, by the acts that are not sweet. Two inns and a camp go on the
+four on the floor, as a night does. None has the key and changes of another for the same moment and kind of place, and 29
+of the 40 run six to seven minutes, the others under five.
 
 | Palette | Bass | Chords | Lead | Pad | Weather |
 |---|---|---|---|---|---|

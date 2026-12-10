@@ -3,6 +3,29 @@
 Newest first. Words in quotation marks are what was said while listening or playing, as typed or
 dictated, where it drove the change.
 
+## 2026-12-10: forty dark House families where the evenings are spent
+
+- **"thats not enough songs in a zone long enough its repetitive and thats how the game works"**: in the zones played in lately (the
+  snow round Dalaran in the Alterac Mountains, Stormwind and its harbor, Redridge, Hillsbrad and Elwynn, Duskwood), a town, an inn, a
+  cave, a night or a camp had one to three dark House families on the kicks of every House song said Good to (the four on the floor,
+  an inn's half time), so their takes came round. Forty families more (`house.PLAN`, 316 in all), each written for two or three of
+  those zones' kinds of place (frozen, highland, regal, pastoral, coast, haunted), so that one family serves several zones: eight
+  towns, eight inns, seven caves, seven nights, four camps, two storms and four walks. They are what the songs said Good to are (Long
+  Road Home IV, Stone and Sky IV, The Deep Road IV, Rain on the Roofs IV, Cellar Door II): at 110, over a loop of four chords in minor,
+  dorian or phrygian, on the deep and dark palettes, every take played by an act given out for its moment; six calm ones are after
+  hours, at 105 to 110, by the acts that are not sweet. None has the key and changes of another for the same moment and kind of place,
+  nothing in them is played by an organ, and 29 of the 40 run six to seven minutes. No family that existed is changed, and no Knight
+  Rock or Warcraft title moved (`build.HOUSE_TITLES` has the forty new titles).
+- Dark House families on four or half time that suit each zone, before and after: Duskwood's towns 1 to 6, inns 2 to 6, caves 2 to
+  6, nights 2 to 5; Redridge, Hillsbrad and Elwynn's towns 1 to 6, inns 1 to 6, caves 1 to 5, nights 1 to 5; Stormwind's towns 3 to
+  10, inns 2 to 9, caves 2 to 8, nights 1 to 7; the harbor's towns 5 to 10, inns 3 to 8, nights 1 to 7; the Alterac Mountains' inns,
+  caves and nights 2 or 3 to 5.
+- The zone planner, in this morning's state (before its lists were queued): one round of every family that may have a new song left
+  146 House songs missing of about 246 against its targets; with the new families, 41. Taken round after round to every family's
+  fifth take, those zones' towns, inns, caves, nights, camps, storms and walks lack 38 songs with the plan as it was and none with
+  these; what is left is fights, bosses and battlegrounds.
+- All forty are written on paper through the composer, takes I to V: 200 sheets, no fault. None has been heard yet.
+
 ## 2026-12-09: old songs reworked
 
 - **"just keep making 4 new songs for every old one you iterate, with the new composer rules"**: an old song can be reworked by the
