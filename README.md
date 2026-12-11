@@ -16,12 +16,13 @@
   <img alt="Five stems, lossless" src="https://img.shields.io/badge/audio-5%20stems%2C%2024--bit%20FLAC-7c5cd6">
   <img alt="Played in REAPER" src="https://img.shields.io/badge/studio-REAPER%20%2B%20real%20instruments-e0533d">
   <img alt="Python 3.11 to 3.13" src="https://img.shields.io/badge/python-3.11%E2%80%933.13-3fa55b">
-  <img alt="Tests: Python, headless Chrome, Lua" src="https://img.shields.io/badge/tests-1000%2B-3fa55b">
-  <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-3fa55b"></a>
+  <img alt="Tests: Python, headless Chrome, Lua" src="https://img.shields.io/badge/tests-1400%2B-3fa55b">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3fa55b"></a>
 </p>
 
 <p align="center">
   <a href="#listen">Listen</a> ·
+  <a href="#the-catalog">The catalog</a> ·
   <a href="#get-started">Get started</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#the-music">The music</a> ·
@@ -94,11 +95,39 @@ In the game you never hear a track quite like this: the five channels move with 
     <td width="50%" valign="top">
       <img src="docs/images/strip.png" alt="The strip of black and white squares, with its first squares enlarged">
       <b>The whole game state in a strip of squares.</b> A strip a few pixels tall along the top
-      of the screen, with a sync pattern and a checksum, readable through gamma, HDR, colour
+      of the screen, with a sync pattern and a checksum, readable through gamma, HDR, color
       filters and the dimming you see when you die. The addon uses only documented calls.
     </td>
   </tr>
 </table>
+
+## The catalog
+
+<p align="center">
+  <img src="docs/images/catalog.png" alt="The catalog page on a zone: Duskwood, the songs the game can play there, listed by moment, with a player along the bottom" width="100%">
+</p>
+
+Every song the studio has made is in one place, `http://<music machine>:8765/listen/catalog`: a
+page to search as you type (titles, zones, moods, instruments, dates), to walk zone by zone, and
+to play any song whole. A zone's page lists what the game can play there right now, by moment:
+the road, the night, a storm, an inn, a cave, a fight. Styles, kinds of place, moments and days
+have pages of their own, and so do the songs called Good and Bad and what waits to be recorded.
+
+<p align="center">
+  <img src="docs/images/catalog-song.png" alt="The catalog's home with one song opened: where the game plays it, its verdict, and its sheet read in a musician's words" width="100%">
+</p>
+
+A song opens to where it stands (in the player, coming in at the next build, resting and why),
+the zones the game plays it in, what was said and heard of it, its sheet read in a musician's
+words (mode, pace, meter, who plays it, how its tune moves, how big its summit is), its family's
+other takes, its history, and a way straight into the game's player. Good and Bad work there as
+they do on the player.
+
+Behind it is a database (`var/catalog.sqlite3`) that `tools/catalog.py` reads from the studio's
+own files, again every minute; nothing in it is kept by hand. The pictures above show the page's
+own tiles. On your machine `tools/catalog_art.py` can fetch the game's zone icons and
+loading-screen drawings for it from a public mirror of the game's interface art; they are Blizzard
+Entertainment's, stay in `var/`, and are never part of this repository.
 
 ## Get started
 
@@ -116,7 +145,7 @@ uv sync
 
 **2. Set up the studio, once.** It plays real instruments, so it needs them: REAPER, MuseScore
 Studio with its free Muse Sounds, a few free plug-ins and some sample libraries.
-[tools/stems/README.md](tools/stems/README.md) lists every one, where to get it and its licence.
+[tools/stems/README.md](tools/stems/README.md) lists every one, where to get it and its license.
 Then let the studio meet its instruments. It plays each one alone in REAPER and measures it:
 
 ```
@@ -174,18 +203,9 @@ that is sounding and the last five verdicts. In the game, `/rock love` marks the
 
 New songs are heard before they are played, on the page of songs to hear,
 `http://<music machine>:8765/listen/hear.html` (`tools/hear_page.py` writes it): each song whole,
-with its key, tempo, meter and length, and Good, Bad and Undo. A song comes into the player only
-on the listener's Good.
-
-Every song is in the catalog, `http://<music machine>:8765/listen/catalog`: one page to search,
-to browse by style, zone, kind of place, moment and date, and to play any song whole, with Good
-and Bad. Each song says where it stands (in the player, coming in at the next build, resting and
-why) and opens to its sheet read in a musician's words, the zones the game plays it in, its
-family's other takes and its history. The catalog is a database (`var/catalog.sqlite3`) read from
-the studio's files by `tools/catalog.py`, again every minute while `catalog.py watch` runs; nothing
-is written by hand. The page's zone icons and loading-screen drawings are Blizzard Entertainment's,
-fetched by `tools/catalog_art.py` from a public mirror of the game's interface art into `var/`
-and never committed here; without them the page draws plain tiles.
+with its key, tempo, meter and length, and Good, Bad and Undo. Since 9 December 2026 a new song
+comes into the player by itself once its recordings pass a check for plain faults; Bad takes it
+out. Every song, in the player or not, is in [the catalog](#the-catalog).
 
 ## How it works
 
@@ -416,6 +436,24 @@ time of the Good), and a song in the player with a standing Bad rests under `[ba
 before the song was performed again brings nothing back: that song is heard again. Where the log of
 verdicts cannot be read, nothing moves and the build stops, with the line that could not be read.
 
+**Since 9 December the new composers' songs come in by default** ("im not gonna listen to them
+all"): a song written by the composers that started over tune first comes into the player once its
+recordings pass a check for plain faults (all its stems there, none at full scale, not silent), and
+a Bad takes it out. The old writer's songs rest, and come back only reworked by the new rules, one
+for every four new songs.
+
+**Good and Bad teach the choice of new songs.** They are the only word the listener gives on most
+songs ("thats the only time ill really give feedback"), so they are made to count ("it should
+think musically, okay this song did some things right, what are they", "and over time learn from
+me, by finding patterns"). `app/freerock/taste.py` reads every song from its sheet as a musician
+would (mode, pace, meter, length, who plays it, how its tune moves, how big its summit is, whether
+a solo sings, how many chords its theme turns through), finds what the songs called Good share
+and what the Bad ones share, each pattern with the number of songs it rests on, and the studio
+records first the songs on paper those patterns lean to; a third of every batch is still chosen
+by lot, so that what has not been heard keeps being tried. No pattern lets a song in or keeps one
+out. On the player a song called Good comes back on another evening, once it has rested twelve
+hours, ahead of songs never heard that suit the place as well.
+
 The server keeps the listener's word in two logs beside its others, one JSON object a line:
 
 - `var/log/verdicts.jsonl`: every verdict, in the order given. `verdict` is `good`, `bad` or
@@ -550,7 +588,7 @@ on paper.
 - The program outside the game only looks at a patch of the screen, and only while the game is
   the window in front. It never reads the game's memory, never sends keys or clicks, and never
   changes game files.
-- Blizzard's licence has a broad clause against unauthorised software that "reads information
+- Blizzard's license has a broad clause against unauthorized software that "reads information
   generated by the Platform", and Blizzard has not said whether passive screen readers are fine.
   The strip was chosen knowing that.
 
@@ -599,15 +637,15 @@ var/               everything made at run time: buckets, staged tracks, logs (no
 | [docs/signals-and-channels.md](docs/signals-and-channels.md) | Every signal, rule and knob from the game to the five channels, and what is still to be argued over |
 | [docs/places.md](docs/places.md) | Every kind of place and moment, and how many tracks each style has for it |
 | [protocol/beacon.md](protocol/beacon.md) | The strip, square by square |
-| [tools/stems/README.md](tools/stems/README.md) | Every instrument and plug-in the studio plays, where it came from, and its licence |
+| [tools/stems/README.md](tools/stems/README.md) | Every instrument and plug-in the studio plays, where it came from, and its license |
 | [CHANGELOG.md](CHANGELOG.md) | What the evenings in the game changed |
 
 The pictures in this file are drawn from the real code and a real track by
 `tools/readme_pictures.py`.
 
-## Credits and licences
+## Credits and licenses
 
-FreeRock's code and documents are under the [MIT licence](LICENSE). The music is not in the
+FreeRock's code and documents are under the [MIT license](LICENSE). The music is not in the
 repository, apart from the four short samples above: every studio writes and plays its own. It is
 played on instruments that others recorded and gave away: MuseScore Studio and Muse Sounds (Muse
 Group; music made with them is its maker's, and the sounds themselves are never shared here);
@@ -617,7 +655,12 @@ MacArthur (CC BY-SA 3.0); Naked Drums by Wilkinson Audio (CC BY 4.0); TinySOL by
 Fineberg and Maresz at IRCAM (CC BY 4.0); the TR-8 recordings from MckAudio (CC0); Surge XT and the
 wavetables that come with it (A.Liv's, Emu VSCO's, Layzer's, Philippe Favre's, Qonundrai's, TNMG's, Venus Theory's and
 the Waldorf set); sfizz, Dragonfly Reverb, x42, Calf and the other free plug-ins in REAPER. Each one, and its
-licence, is listed in [tools/stems/README.md](tools/stems/README.md). The judges are fetched, not
+license, is listed in [tools/stems/README.md](tools/stems/README.md). The judges are fetched, not
 shipped: TuneJury (Kim, Lee, Xia, Ma, Koo, Saito, Zhong, Mitsufuji and Donahue; CC BY-NC 4.0) with
 LAION-CLAP and MERT, SongEval (ASLP at NPU; CC BY-NC-SA 4.0) with MuQ, and Audiobox Aesthetics (Meta;
-CC BY 4.0). Their non-commercial licences suit music kept for its owner's own playing.
+CC BY 4.0). Their non-commercial licenses suit music kept for its owner's own playing.
+
+The catalog page can show the game's own zone icons and loading-screen drawings. They are Blizzard
+Entertainment's artwork, fetched on your machine from a public mirror of the game's interface art
+([Gethe/wow-ui-textures](https://github.com/Gethe/wow-ui-textures)) and never part of this
+repository; the pictures of the catalog in this document show the page without them.

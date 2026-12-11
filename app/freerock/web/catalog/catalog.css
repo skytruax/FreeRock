@@ -37,7 +37,8 @@ input, select { font: inherit; color: inherit; }
 #nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; color: #c9cdd6; }
 #nav a:hover { background: var(--panel2); color: #fff; }
 #nav a.on { background: linear-gradient(90deg, rgba(242, 193, 78, .16), rgba(242, 193, 78, .03)); color: var(--gold2); box-shadow: inset 2px 0 0 var(--gold); }
-#nav a i { width: 22px; height: 22px; border-radius: 5px; background: var(--panel3) center/cover; flex: none; box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--bronze2); }
+#nav a i { width: 22px; height: 22px; border-radius: 5px; background-color: var(--panel3); background-position: center; background-size: cover; flex: none;
+           box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--bronze2); }
 #nav a em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
 #nav a.on em { color: var(--gold); }
 #sideFoot { padding: 10px 18px 12px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12px; }
@@ -63,7 +64,8 @@ input, select { font: inherit; color: inherit; }
 #credit { padding: 22px; color: var(--faint); font-size: 11.5px; line-height: 1.5; max-width: 900px; }
 
 /* --- banners ------------------------------------------------------------------------------ */
-.hero { position: relative; min-height: 300px; display: flex; align-items: flex-end; padding: 26px 26px 24px; background: #111 center 38%/cover;
+.hero { position: relative; min-height: 300px; display: flex; align-items: flex-end; padding: 26px 26px 24px; background-color: #0d1119; background-position: center 38%; background-size: cover;
+        background-image: radial-gradient(1100px 420px at 82% -12%, rgba(90, 169, 255, .30), transparent 62%), radial-gradient(900px 380px at 8% 112%, rgba(242, 193, 78, .20), transparent 60%);
         border-bottom: 1px solid var(--line); isolation: isolate; }
 .hero::before { content: ""; position: absolute; inset: 0; z-index: -1;
                 background: linear-gradient(180deg, rgba(9, 12, 18, .15) 0%, rgba(9, 12, 18, .55) 48%, rgba(9, 12, 18, .97) 100%),
@@ -118,11 +120,22 @@ input, select { font: inherit; color: inherit; }
 .place { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--panel) center/cover; min-height: 96px; cursor: pointer;
          display: flex; align-items: center; gap: 12px; padding: 12px; transition: .15s; isolation: isolate; }
 .place::before { content: ""; position: absolute; inset: -20px; z-index: -1; background: inherit; filter: blur(18px) saturate(1.2) brightness(.55); }
+.place[class*=" t-"]::before { filter: brightness(.42) saturate(1.1); }
 .place:hover { border-color: var(--bronze); transform: translateY(-2px); }
 .place .tile { width: 68px; height: 68px; flex: none; }
 .place b { display: block; font: 700 16.5px/1.2 var(--serif); color: #fff; text-shadow: 0 1px 3px #000; }
 .place span { display: block; font-size: 12px; color: #d0d4dc; text-shadow: 0 1px 2px #000; }
 .place em { font-style: normal; color: var(--gold2); font-weight: 650; }
+
+/* The page's own colors, where there is no picture: a kind of place, a style, a moment. */
+.t-pastoral { background-image: linear-gradient(135deg, #7dbb5e, #2c5a3a); } .t-highland { background-image: linear-gradient(135deg, #8fa89b, #34495a); }
+.t-haunted { background-image: linear-gradient(135deg, #3f7a82, #152633); } .t-desert { background-image: linear-gradient(135deg, #e0a55a, #7c4722); }
+.t-jungle { background-image: linear-gradient(135deg, #46a05c, #173f27); } .t-infernal { background-image: linear-gradient(135deg, #e0603a, #55180f); }
+.t-regal { background-image: linear-gradient(135deg, #d8b25a, #5d451c); } .t-mystic { background-image: linear-gradient(135deg, #9a7fe0, #2b2460); }
+.t-marsh { background-image: linear-gradient(135deg, #7c9a52, #283720); } .t-coast { background-image: linear-gradient(135deg, #56a8d8, #1c4268); }
+.t-frozen { background-image: linear-gradient(135deg, #b4d8ee, #3a6488); } .t-knight { background-image: linear-gradient(135deg, #f08348, #5c2410); }
+.t-warcraft { background-image: linear-gradient(135deg, #6ab4ff, #1b3d70); } .t-house { background-image: linear-gradient(135deg, #c79cff, #3a2870); }
+.t-moment { background-image: linear-gradient(135deg, #c9a04a, #4d3a1a); } .t-none { background-image: linear-gradient(135deg, #2a3448, #10141d); }
 
 /* --- the list of songs -------------------------------------------------------------------- */
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 22px 4px; }
@@ -181,7 +194,7 @@ input, select { font: inherit; color: inherit; }
 .facts { margin: 0 22px; display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; }
 .facts dt { color: var(--muted); } .facts dd { margin: 0; }
 .wrap { margin: 0 22px; display: flex; flex-wrap: wrap; gap: 7px; }
-.wrap .chip i { display: inline-block; width: 16px; height: 16px; border-radius: 4px; background: center/cover; vertical-align: -3px; margin-right: 6px; }
+.wrap .chip i { display: inline-block; width: 16px; height: 16px; border-radius: 4px; background-position: center; background-size: cover; vertical-align: -3px; margin-right: 6px; }
 .lines { margin: 0 22px; padding: 0; list-style: none; }
 .lines li { padding: 6px 0; border-bottom: 1px solid rgba(37, 45, 61, .6); color: #cfd3da; font-size: 13px; }
 .lines li b { color: var(--text); } .lines li small { color: var(--muted); display: block; }

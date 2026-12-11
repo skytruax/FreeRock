@@ -82,9 +82,12 @@
     return zones.length ? picture("zones", pick(song.family, zones).slug) : picture("kinds", song.kinds[0]);
   };
   const songPicture = (song) => songPlace(song) || picture("roles", song.role) || picture("styles", song.style);
-  const tile = (url, letter, inner, cls) => '<div class="tile ' + (cls || "") + '"' + (url ? ' style="background-image:url(\'' + esc(url) + '\')"' : ' data-letter="' + esc(letter || "♪") + '"') + ">" + (inner || "") + "</div>";
+  // A tile: a picture in its frame; where there is none (the game's art was not fetched: tools/catalog_art.py), the page's own
+  // color for the kind of place, the moment or the style (`tint`), with a letter on it.
+  const tile = (url, letter, inner, tint) => '<div class="tile' + (url ? "" : " t-" + esc(tint || "none")) + '"' + (url ? ' style="background-image:url(\'' + esc(url) + '\')"' : ' data-letter="' + esc(letter || "♪") + '"') + ">" + (inner || "") + "</div>";
   const cover = (song, inner) => tile(songPicture(song), song.title.slice(0, 1), '<span class="ring ' + song.style + '"></span>'
-    + (songPlace(song) && picture("roles", song.role) ? '<span class="badge" style="background-image:url(\'' + esc(picture("roles", song.role)) + '\')"></span>' : "") + (inner || ""));
+    + (songPlace(song) && picture("roles", song.role) ? '<span class="badge" style="background-image:url(\'' + esc(picture("roles", song.role)) + '\')"></span>' : "") + (inner || ""),
+    song.kinds.length && song.kinds.length < 5 ? song.kinds[0] : song.style);
   const under = (song) => (song.character ? cap(song.character) : cap(song.family.replace(/-\d+$/, "").replace(/-/g, " "))) + " · take " + song.take;
   const places = (song) => (song.kinds.length >= 5 ? ["anywhere"] : song.kinds);
 
@@ -163,9 +166,10 @@
   }
   // The songs the game can play in a zone now: in the player, and written for its kind of place or listing it.
   const zoneSongs = (zone) => state.songs.filter((song) => song.state === "player" && fit(song, zone) !== null && fit(song, zone) <= 1);
-  const place = (href, url, letter, name, line) => '<a class="place" href="' + href + '"' + (url ? ' style="background-image:url(\'' + esc(url) + '\')"' : "") + ">" + tile(url, letter) + "<div><b>" + esc(name) + "</b><span>" + line + "</span></div></a>";
+  const place = (href, url, letter, name, line, tint) => '<a class="place' + (url ? "" : " t-" + esc(tint || "none")) + '" href="' + href + '"' + (url ? ' style="background-image:url(\'' + esc(url) + '\')"' : "") + ">"
+    + tile(url, letter, "", tint) + "<div><b>" + esc(name) + "</b><span>" + line + "</span></div></a>";
   const zonePlace = (zone) => place("#/zone/" + zone.slug, picture("zones", zone.slug), zone.name.slice(0, 1), zone.name,
-                                    "<em>" + zoneSongs(zone).length + "</em> songs · " + esc(zone.kinds.join(", ") || "any country"));
+                                    "<em>" + zoneSongs(zone).length + "</em> songs · " + esc(zone.kinds.join(", ") || "any country"), zone.kinds[0]);
   const hours = (songs) => Math.round(songs.reduce((sum, song) => sum + song.seconds, 0) / 360) / 10;
   const hero = (art, eyebrow, title, text, extra, small, lead) => '<div class="hero' + (small ? " small" : "") + '"' + (picture("hero", art) ? ' style="background-image:url(\'' + esc(picture("hero", art)) + '\')"' : "") + ">"
     + (lead || "") + "<div><div class=\"eyebrow\">" + esc(eyebrow) + "</div><h1>" + esc(title) + "</h1>" + (text ? "<p>" + text + "</p>" : "") + (extra || "") + "</div></div>";
@@ -198,11 +202,11 @@
         + rail("Heard lately", heard, "home-heard", "#/heard")
         + '<div class="section"><h2>Zones <small>where the game plays them</small><a href="#/zones">All ' + state.zones.length + '</a></h2><div class="grid wide">' + busiest.map(zonePlace).join("") + "</div></div>"
         + '<div class="section"><h2>Moments</h2><div class="grid wide">' + ROLES.map((role) => place("#/moment/" + role, picture("roles", role), ROLE[role].slice(0, 1), ROLE[role],
-            "<em>" + current.filter((song) => song.role === role).length + "</em> songs")).join("") + "</div></div>"
+            "<em>" + current.filter((song) => song.role === role).length + "</em> songs", "moment")).join("") + "</div></div>"
         + '<div class="section"><h2>Kinds of place</h2><div class="grid wide">' + state.kinds.map((kind) => place("#/kind/" + kind, picture("kinds", kind), kind.slice(0, 1).toUpperCase(), cap(kind),
-            "<em>" + current.filter((song) => song.kinds.includes(kind) && song.kinds.length < 5).length + "</em> songs")).join("") + "</div></div>"
+            "<em>" + current.filter((song) => song.kinds.includes(kind) && song.kinds.length < 5).length + "</em> songs", kind)).join("") + "</div></div>"
         + '<div class="section"><h2>Styles</h2><div class="grid wide">' + Object.keys(STYLE).map((style) => place("#/style/" + style, picture("styles", style), STYLE[style].slice(0, 1), STYLE[style],
-            "<em>" + current.filter((song) => song.style === style).length + "</em> songs · " + hours(current.filter((song) => song.style === style)) + " hours")).join("") + "</div></div>";
+            "<em>" + current.filter((song) => song.style === style).length + "</em> songs · " + hours(current.filter((song) => song.style === style)) + " hours", style)).join("") + "</div></div>";
     },
     zones() {
       const groups = ["Eastern Kingdoms", "Kalimdor", "New in Forever", "Seen in play"];
@@ -231,17 +235,17 @@
                   (zone.mood.length || zone.colours.length ? '<p class="said">' + esc([...zone.mood, ...zone.colours].join(" · ")) + "</p>" : "")
                   + '<div class="stats">' + stat(zoneSongs(zone).length, "songs the game plays here") + stat(zoneSongs(zone).filter((song) => fit(song, zone) === 0).length, "written for it first")
                   + stat(hours(zoneSongs(zone)), "hours") + '</div><div class="actions">' + playAll(key, "Play the zone") + "</div>",
-                  true, tile(picture("zones", zone.slug), zone.name.slice(0, 1)))
+                  true, tile(picture("zones", zone.slug), zone.name.slice(0, 1), "", zone.kinds[0]))
         + tools(mine) + (sections || '<p class="empty">No song for this zone with these choices.</p>')
         + (also.length ? '<div class="section"><h2>Also heard here <small>written for its second kind of place</small></h2>' + table(also, key + "-also") + "</div>" : "");
     },
-    style(style) { return listing(state.songs.filter((song) => song.style === style), "style-" + style, hero(BEHIND[style], "Style", STYLE[style] || style, "", "", true, tile(picture("styles", style), "♪"))); },
+    style(style) { return listing(state.songs.filter((song) => song.style === style), "style-" + style, hero(BEHIND[style], "Style", STYLE[style] || style, "", "", true, tile(picture("styles", style), "♪", "", style))); },
     kind(kind) {
       const zones = state.zones.filter((zone) => zone.kinds[0] === kind);
       return listing(state.songs.filter((song) => song.kinds.includes(kind) && song.kinds.length < 5), "kind-" + kind,
-                     hero(BEHIND[kind], "Kind of place", cap(kind), zones.length ? "The country of " + esc(zones.map((zone) => zone.name).join(", ")) + "." : "", "", true, tile(picture("kinds", kind), kind.slice(0, 1).toUpperCase())));
+                     hero(BEHIND[kind], "Kind of place", cap(kind), zones.length ? "The country of " + esc(zones.map((zone) => zone.name).join(", ")) + "." : "", "", true, tile(picture("kinds", kind), kind.slice(0, 1).toUpperCase(), "", kind)));
     },
-    moment(role) { return listing(state.songs.filter((song) => song.role === role), "moment-" + role, hero(BEHIND[role], "Moment", ROLE[role] || role, "Songs written for " + esc(ROLE_SAID[role] || role) + ".", "", true, tile(picture("roles", role), "♪"))); },
+    moment(role) { return listing(state.songs.filter((song) => song.role === role), "moment-" + role, hero(BEHIND[role], "Moment", ROLE[role] || role, "Songs written for " + esc(ROLE_SAID[role] || role) + ".", "", true, tile(picture("roles", role), "♪", "", "moment"))); },
     good() { return listing(state.songs.filter((song) => song.verdict === "good"), "good", hero("excavation", "Your verdicts", "Songs you called Good", "A Good song comes back on another evening, once it has rested.", "", true), "all"); },
     bad() { return listing(state.songs.filter((song) => song.verdict === "bad"), "bad", hero("ruins-of-lordaeron", "Your verdicts", "Songs you called Bad", "Out of the player, and kept.", "", true), "all"); },
     heard() {
@@ -318,14 +322,14 @@
   // --- the side, the route -----------------------------------------------------------------
   function side(route) {
     const playable = state.songs.filter((song) => stands(song, "current"));
-    const link = (href, label, number, url) => '<a href="' + href + '"' + (route === href ? ' class="on"' : "") + ">" + (url !== undefined ? '<i' + (url ? ' style="background-image:url(\'' + esc(url) + '\')"' : "") + "></i>" : "") + esc(label)
+    const link = (href, label, number, url, tint) => '<a href="' + href + '"' + (route === href ? ' class="on"' : "") + ">" + (url !== undefined ? '<i' + (url ? ' style="background-image:url(\'' + esc(url) + '\')"' : ' class="t-' + esc(tint || "none") + '"') + "></i>" : "") + esc(label)
       + (number !== undefined ? "<em>" + number.toLocaleString() + "</em>" : "") + "</a>";
     $("#nav").innerHTML = link("#/", "Home") + link("#/all", "Every song", state.songs.length) + link("#/new", "Day by day") + link("#/zones", "Zones", state.zones.length)
       + link("#/good", "Good", state.songs.filter((song) => song.verdict === "good").length) + link("#/bad", "Bad", state.songs.filter((song) => song.verdict === "bad").length)
       + link("#/heard", "Heard lately") + link("#/taste", "Your taste so far") + link("#/queue", "Waiting to be recorded", state.queue.length)
-      + "<h4>Styles</h4>" + Object.keys(STYLE).map((style) => link("#/style/" + style, STYLE[style], playable.filter((song) => song.style === style).length, picture("styles", style))).join("")
-      + "<h4>Moments</h4>" + ROLES.map((role) => link("#/moment/" + role, ROLE[role], playable.filter((song) => song.role === role).length, picture("roles", role))).join("")
-      + "<h4>Kinds of place</h4>" + state.kinds.map((kind) => link("#/kind/" + kind, cap(kind), playable.filter((song) => song.kinds.includes(kind) && song.kinds.length < 5).length, picture("kinds", kind))).join("");
+      + "<h4>Styles</h4>" + Object.keys(STYLE).map((style) => link("#/style/" + style, STYLE[style], playable.filter((song) => song.style === style).length, picture("styles", style), style)).join("")
+      + "<h4>Moments</h4>" + ROLES.map((role) => link("#/moment/" + role, ROLE[role], playable.filter((song) => song.role === role).length, picture("roles", role), "moment")).join("")
+      + "<h4>Kinds of place</h4>" + state.kinds.map((kind) => link("#/kind/" + kind, cap(kind), playable.filter((song) => song.kinds.includes(kind) && song.kinds.length < 5).length, picture("kinds", kind), kind)).join("");
     $("#sideFoot").innerHTML = "<b>" + state.songs.length.toLocaleString() + "</b> songs · read " + esc((state.synced || "").slice(11, 16) || "never")
       + '<br><a href="/player" target="freerock-player">The game’s player</a> · <a href="/now">Phone</a> · <a href="/listen/now.html">New</a>';
   }
@@ -361,7 +365,7 @@
       + '<span class="verdicts"><button class="vb good' + (song.verdict === "good" ? " on" : "") + '" data-verdict="good" data-track="' + esc(track) + '">Good</button><button class="vb bad' + (song.verdict === "bad" ? " on" : "")
       + '" data-verdict="bad" data-track="' + esc(track) + '">Bad</button></span></div></div><div class="body">' + more + "</div>";
     const zones = song.zones.map((slug) => state.bySlug.get(slug));
-    const where = '<h3>Where the game plays it</h3><div class="wrap">' + (zones.length ? zones.map((zone) => '<a class="chip" href="#/zone/' + zone.slug + '" data-close><i style="background-image:url(\'' + esc(picture("zones", zone.slug)) + '\')"></i>' + esc(zone.name) + "</a>").join("")
+    const where = '<h3>Where the game plays it</h3><div class="wrap">' + (zones.length ? zones.map((zone) => '<a class="chip" href="#/zone/' + zone.slug + '" data-close><i' + (picture("zones", zone.slug) ? ' style="background-image:url(\'' + esc(picture("zones", zone.slug)) + '\')"' : ' class="t-' + esc(zone.kinds[0] || "none") + '"') + '></i>' + esc(zone.name) + "</a>").join("")
       : '<span class="dim">' + (song.kinds.length >= 5 ? "Anywhere: it is written for every kind of place." : "No zone of the atlas is this kind of place.") + "</span>") + "</div>";
     drawer.innerHTML = head(where + '<p class="empty">Reading its sheet.</p>');
     drawer.classList.add("open");
@@ -568,10 +572,13 @@
     let kept = 80;
     try { kept = Number(localStorage.getItem("freerock.catalog.volume") || 80); } catch (error) { /* as above */ }
     volume(isFinite(kept) ? kept : 80);
-    try {
-      const art = await fetch(ART + "manifest.json", { cache: "no-store" });
-      if (art.ok) state.art = Object.assign(state.art, await art.json());
-    } catch (error) { /* no pictures fetched (tools/catalog_art.py): every tile is a plain one */ }
+    // The game's pictures, where they were fetched (tools/catalog_art.py); ?plain in the address shows the page without them.
+    if (!new URLSearchParams(location.search).has("plain")) {
+      try {
+        const art = await fetch(ART + "manifest.json", { cache: "no-store" });
+        if (art.ok) state.art = Object.assign(state.art, await art.json());
+      } catch (error) { /* none fetched: every tile is the page's own */ }
+    }
     try {
       await load();
     } catch (error) {

@@ -3,6 +3,50 @@
 Newest first. Words in quotation marks are what was said while listening or playing, as typed or
 dictated, where it drove the change.
 
+## 2026-12-11: the catalog
+
+- **"Lets create a catalog system that lets us search and play all our songs"**, "lets move to a db system", "design a
+  /listen/catalog which is a nice user interface and player ... search by categories, date, and warcraft locations", "this way
+  we can always see the whole catalog and show it off". What a song is and where it stands was spread over a dozen files (its
+  sheet, its style's bucket, the resting list, the verdicts, the hearings, the lanes' lists, the listening files).
+  `freerock.catalog` reads them all into one database, a row a take (2,679 on the day, 1,463 of them recorded: 173 hours),
+  and reads again only what changed: under two seconds, every minute (`tools/catalog.py watch`).
+- **The page**, `/listen/catalog`: a home with what is new, the songs called Good, songs close to the listener's taste and not
+  heard yet; every zone of the atlas with what the game can play there now, by moment; lists by style, kind of place, moment
+  and day; search as it is typed; one song opened to where it stands and why, the zones it plays in, its sheet in a musician's
+  words, its family's other takes and its history; a player along the bottom on the whole-track file; Good and Bad. A test
+  drives the real page in headless Chrome: it searches, walks a zone, plays a FLAC file and takes a verdict.
+- **Its pictures.** The page shows the game's zone icons and Forever's loading-screen drawings where `tools/catalog_art.py` has
+  fetched them (Blizzard Entertainment's artwork, from a public mirror of the game's interface art, kept in `var/` and never
+  committed); without them it draws tiles in its own colors, one for each kind of place.
+
+## 2026-12-10: Good and Bad teach the choice of new songs
+
+- **"it should think musically, okay this song did some things right, what are they"**, "and over time learn from me, by
+  finding patterns", "it should feed back into how songs in the future are created in some way". `freerock.taste` reads each
+  song from its sheet in a musician's words (mode, pace, meter, length, who plays it, its tune's range, motion, notes and
+  height, its summit, a solo, the swing of its levels, its theme's chords, its writer); takes what was said of it (Good, Bad,
+  heard and let be, skipped early); and finds, for each word, how its songs were taken beside all the others, drawn toward
+  nothing by how few they are, across the styles and within each. No pattern from fewer than two verdicts.
+- **The first reading**, from 14 Good and 5 Bad: no Good yet in 3/4; haunted places one Good to three Bad; Knight Rock themes
+  on four or five chords four Good; a choir in the bed four Good.
+- **Writing toward it.** The studio writes half again as many songs on paper as it will record (`tools/taste.py --rank`) and
+  records two thirds of each batch from those the patterns lean to most and a third by lot. `tools/taste.py --page` says the
+  patterns back, and for each Good what it did that other Goods did too. No pattern lets a song into the player or keeps one
+  out, and none changes a rule of the composers.
+
+## 2026-12-10: the player says what it plays, and Good matters there
+
+- **"make sure the good bad thing matters on the player thats the only time ill really give feedback."** Good had been shown
+  and kept, and the player chose as if nothing had been said. A song called Good now comes back on another evening: once
+  nothing of its family has begun for twelve hours it counts half a point ahead of a song never heard that suits the place as
+  well, and within that rest it is reckoned as any song is. (A flat pull was tried first on paper: with every song of a place
+  heard, the liked one would have come round again at once. The engine's test holds that no song begins twice running.)
+- **"lets see what date each song was written on the player."** Each piece carries the day its sheet was first written and,
+  for an old song reworked, the day of the rework; the page shows it under the title.
+- **"it says some text that feels old."** The music line said "a song that never ends ... written pieces, strung together",
+  from before songs were played whole. It says how many songs the style has, each played whole.
+
 ## 2026-12-10: the House composer keeps its own two rules
 
 - **A sung hook's development reaches the hook's high point.** The composer's own rule ("never under the hook's high point,
