@@ -51,6 +51,7 @@ NAMES = {"style": "style", "character": "character", "kind": "kind of place", "r
          "mode": "mode", "pace": "pace", "metre": "metre", "length": "length", "players": "played by", "lead": "lead",
          "rhythm": "rhythm", "bass": "bass", "bed": "bed", "kit": "kit", "drums beside": "drums beside the kit",
          "tune range": "tune's range", "tune motion": "tune's motion", "tune pace": "tune's notes", "tune height": "tune sits",
+         "opening drums": "the opening's drums", "opening": "the opening",
          "summit": "summit", "solo": "solo", "swing": "levels", "chords": "theme's chords", "form": "summits", "writer": "writer"}
 
 
@@ -177,6 +178,25 @@ def traits(sheet: dict[str, Any]) -> dict[str, str]:
                                                                          "busy (six a bar or more)"])
         middle = sorted(pitches)[len(pitches) // 2]
         out["tune height"] = _band(middle, (55, 72), ["low", "in the middle", "high"])
+    # How it opens: a song is turned down in its first minutes or not at all, more often than not (2026-12-11: four of the twelve new
+    # Warcraft songs heard were called Bad or skipped within three minutes, and each opened on a drum kit, three with war drums over
+    # it; none of the three Warcraft songs called Good had a kit in its opening). The drum that marks the opening, the loudest kind
+    # first, and how many voices it has.
+    if form:
+        first, last = _span(form[0], beats)
+        sounding = [(channel, name, part) for channel, voices in parts.items() for name, part in voices.items()
+                    if any(first <= note[0] < last for note in part.get("notes") or [])]
+        drums = {_voice(part, name) for channel, name, part in sounding if channel == "drums"}
+        if any(word in voice for voice in drums for word in ("war drum", "taiko")):
+            out["opening drums"] = "war drums"
+        elif any("kit" in voice.split() for voice in drums):
+            out["opening drums"] = "the kit"
+        elif drums:
+            out["opening drums"] = "a drum or two (timpani, a great drum)"
+        else:
+            out["opening drums"] = "no drums"
+        voices = sum(channel != "drums" for channel, _, _ in sounding) + (1 if drums else 0)
+        out["opening"] = _band(voices, (5, 8), ["sparse (four voices or fewer)", "five to seven voices", "full (eight voices or more)"])
     moment = next((section for section in form if section.get("story") == "moment"), None)
     if moment:
         first, last = _span(moment, beats)

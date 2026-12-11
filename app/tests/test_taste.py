@@ -63,6 +63,15 @@ def test_a_song_is_read_as_a_musician_reads_it():
     sheet = knight_sheet()
     sheet["parts"]["drums"]["war"] = {"instrument": "war drums", "drums": True, "notes": _notes([43], 52.0)}
     assert taste.traits(sheet)["drums beside"] == "war drums"             # the loudest kind of drum beside the kit names it
+    # How it opens: the kit plays in the opening's four bars (the timpani only later); the riff and the bass with it, nothing else.
+    assert found["opening drums"] == "the kit" and found["opening"] == "sparse (four voices or fewer)"
+    quiet = knight_sheet()
+    quiet["parts"]["drums"]["kit"]["notes"] = [note for note in quiet["parts"]["drums"]["kit"]["notes"] if note[0] >= 16]
+    assert taste.traits(quiet)["opening drums"] == "no drums"
+    quiet["parts"]["drums"]["timpani"]["notes"] = _notes([41], 2.0)
+    assert taste.traits(quiet)["opening drums"] == "a drum or two (timpani, a great drum)"
+    sheet["parts"]["drums"]["war"]["notes"] = _notes([43], 4.0)
+    assert taste.traits(sheet)["opening drums"] == "war drums"
     assert found["tune range"] == "narrow (under ten semitones)" and found["tune motion"] == "sings in steps"
     assert found["tune pace"] == "spare (under three a bar)" and found["tune height"] == "in the middle"
     assert found["solo"] == "a solo sings" and found["chords"] == "four or five chords" and found["form"] == "one summit"
@@ -80,6 +89,7 @@ def test_a_house_song_is_read_from_the_description_its_sheet_keeps():
     assert (found["style"], found["character"], found["kind"], found["mode"], found["players"]) == ("house", "Test Plant", "pastoral", "minor", "powerhouse")
     assert found["tune motion"] == "repeats its notes"                    # a riff hammered on one note: neither steps nor leaps
     assert found["kit"] == "house kit 909" and found["drums beside"] == "the kit alone"
+    assert found["opening drums"] == "the kit" and found["opening"] == "sparse (four voices or fewer)"    # (a House kit is a kit)
     assert found["writer"] == "the House composer, edition 1"
     assert "swing" not in found and "chords" not in found                  # House writes no levels and no chords in its form
 
