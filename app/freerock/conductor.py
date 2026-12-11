@@ -23,7 +23,7 @@ from typing import Any, Callable
 
 from aiohttp import WSMsgType, web
 
-from . import atlas, composer, forever, verdicts
+from . import atlas, catalog, composer, forever, verdicts
 from . import state as game
 from .director import Director, Target
 from .server import close_sockets
@@ -719,6 +719,8 @@ def attach(app: web.Application, director: Director | None = None, clock=time.mo
     app.router.add_get("/api/style", conductor.style)
     app.router.add_post("/api/style", conductor.style)
     app.router.add_post("/api/pretend", conductor.pretend)
+    # The catalog of every song (/listen/catalog, /api/catalog): before the listening files' route, which would answer for it.
+    catalog.attach(app, Path(settings.var_dir))
     # Whole tracks to listen to without the game (tools/listen.py writes them, with a page for
     # each style): http://<this machine>:8765/listen/warcraft/index.html
     listen = Path(settings.var_dir) / "listen"

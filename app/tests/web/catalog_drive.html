@@ -1,0 +1,81 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>The catalog page, driven</title></head>
+<body>
+<!-- The real catalog page in a frame of the same server, used as a listener uses it: what is found on it at each step is handed
+     back to the test (POST /done). ?still: nothing slides, so a step is looked at as soon as it is taken. -->
+<iframe id="page" src="/listen/catalog?still" style="width:1300px;height:820px;border:0"></iframe>
+<script>
+const frame = document.getElementById("page");
+const doc = () => frame.contentDocument, win = () => frame.contentWindow;
+const all = (selector) => [...doc().querySelectorAll(selector)];
+const text = (selector) => all(selector).map((each) => each.textContent.trim());
+const until = (test, what, ms) => new Promise((resolve, reject) => {
+  const began = Date.now();
+  (function look() {
+    let found = null;
+    try { found = test(); } catch (error) { found = null; }
+    if (found) resolve(found);
+    else if (Date.now() - began > (ms || 20000)) reject(new Error("gave up waiting for " + what));
+    else setTimeout(look, 100);
+  })();
+});
+const heads = () => all(".section > h2").map((head) => head.firstChild.textContent.trim());
+
+(async () => {
+  const out = {};
+  try {
+    await until(() => doc() && doc().querySelector(".hero h1") && doc().querySelector("#nav a"), "the home");
+    await until(() => doc().querySelector("#liveTitle").textContent, "the song in the game");
+    out.home = { title: text(".hero h1")[0], stats: text(".hero .stats div"), sections: heads(), nav: text("#nav a"), live: text("#liveTitle")[0],
+                 liveShown: !doc().querySelector("#live").hidden, cards: text(".rail .card b"), credit: text("#credit")[0] };
+
+    const box = doc().querySelector("#search");
+    box.value = "lantern";
+    box.dispatchEvent(new (win().Event)("input", { bubbles: true }));
+    await until(() => win().location.hash.startsWith("#/search/") && doc().querySelector(".songs tbody tr"), "what the search found");
+    out.search = { head: heads()[0], rows: text(".songs tbody tr .title b"), hash: win().location.hash };
+    box.value = "duskwood";
+    box.dispatchEvent(new (win().Event)("input", { bubbles: true }));
+    await until(() => win().location.hash === "#/search/duskwood" && doc().querySelector(".place"), "the zone the search named");
+    out.byZone = { rows: text(".songs tbody tr .title b"), zones: text(".place b") };
+
+    win().location.hash = "#/zone/duskwood";
+    await until(() => text(".hero h1")[0] === "Duskwood", "the zone's page");
+    out.zone = { stats: text(".hero .stats div"), sections: heads(), rows: text(".songs tbody tr .title b"), chips: text(".tools .chip.on") };
+    doc().querySelector('[data-stand="all"]').click();
+    await until(() => text(".tools .chip.on").some((chip) => chip.startsWith("Everything")), "every song of the zone");
+    out.zoneAll = text(".songs tbody tr .title b");
+    doc().querySelector('[data-stand="current"]').click();
+    await until(() => text(".tools .chip.on").some((chip) => chip.startsWith("Current")), "the current songs again");
+
+    doc().querySelector(".songs [data-play]").click();
+    const audio = doc().querySelector("#audio");
+    await until(() => !audio.paused && audio.currentTime > 0.25, "the song to sound");
+    out.playing = { title: text("#nowTitle")[0], sub: text("#nowSub")[0], src: audio.getAttribute("src"), marked: text("tr.playing .title b"), page: doc().title,
+                    of: text("#of")[0], next: !doc().querySelector("#next").disabled };
+
+    doc().querySelector(".songs tbody tr").click();
+    await until(() => doc().querySelector("#drawer.open .facts"), "the song's panel");
+    out.song = { title: text("#drawer h2")[0], stand: text("#drawer .stand")[0], facts: text("#drawer .facts dt"), where: text("#drawer .wrap a.chip"),
+                 heads: text("#drawer h3"), sisters: text("#drawer .sis b"), cue: (doc().querySelector('#drawer a[href^="/player?cue="]') || {}).href || "" };
+    doc().querySelector('#drawer [data-verdict="good"]').click();
+    await until(() => doc().querySelector('#drawer [data-verdict="good"].on') && doc().querySelector("#drawer .facts"), "the verdict to stand");
+    out.verdict = { said: text("#toast")[0], bar: doc().querySelector("#good").classList.contains("on"), row: text("tr.playing .tag.good") };
+
+    const first = text("#nowTitle")[0];
+    doc().querySelector("#next").click();
+    await until(() => text("#nowTitle")[0] !== first && !audio.paused, "the next song");
+    out.next = { title: text("#nowTitle")[0], src: audio.getAttribute("src") };
+
+    win().location.hash = "#/song/knight/old-march-1/1";
+    await until(() => text("#drawer h2")[0] === "Old March" && doc().querySelector("#drawer .facts"), "a song opened by its address");
+    out.resting = { stand: text("#drawer .stand")[0], heads: text("#drawer h3"), why: text("#drawer .lines li")[0] };
+  } catch (error) {
+    out.error = String(error && error.stack || error);
+  }
+  await fetch("/done", { method: "POST", body: JSON.stringify(out) });
+})();
+</script>
+</body>
+</html>

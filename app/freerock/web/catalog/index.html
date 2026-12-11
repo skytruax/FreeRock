@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FreeRock: the catalog</title>
+<link rel="stylesheet" href="/listen/catalog/catalog.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <a class="brand" href="#/">
+      <!-- Our own mark: a compass ring with a note in it. -->
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <defs><linearGradient id="ringGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#a97b3e"/></linearGradient></defs>
+        <circle cx="20" cy="20" r="17.5" fill="#101724" stroke="url(#ringGold)" stroke-width="2.6"/>
+        <path d="M20 3.5v5M20 31.5v5M3.5 20h5M31.5 20h5" stroke="#a97b3e" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M17 26.5a3.2 2.6 0 1 1-1.6-2.3V13l9-2.4v11.9a3.2 2.6 0 1 1-1.6-2.3v-6.5l-5.8 1.6z" fill="#ffd76a"/>
+      </svg>
+      <div><b>FreeRock</b><span>the catalog</span></div>
+    </a>
+    <nav id="nav"></nav>
+    <div id="sideFoot"></div>
+  </aside>
+  <main id="main">
+    <header id="top">
+      <button id="menu" type="button" aria-label="Menu"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <label class="searchbox">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="search" type="search" placeholder="Search songs, zones, moods, instruments, dates" autocomplete="off" spellcheck="false">
+      </label>
+      <div id="live" hidden><span class="pulse"></span><span class="word">In the game now:</span> <b id="liveTitle"></b></div>
+    </header>
+    <section id="view"><p class="empty">Opening the catalog.</p></section>
+  </main>
+  <div id="bar">
+    <div id="now"><div class="tile" id="nowTile" data-letter="♪"></div><div style="min-width:0"><b id="nowTitle">Nothing is playing</b><span id="nowSub">Choose a song</span></div></div>
+    <div id="deck">
+      <div id="keys">
+        <button id="shuffle" type="button" title="Shuffle" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M2 5h3.5c2 0 3 1 4 2.6l1 1.8c1 1.6 2 2.6 4 2.6H17M2 15h3.5c1.3 0 2.2-.5 3-1.3M17 5h-2.5c-1.300 0-2.2.5-3 1.300M14.500 2.500 17 5l-2.500 2.500M14.500 12.500 17 15l-2.500 2.500" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button id="prev" type="button" title="The one before" disabled><svg viewBox="0 0 20 20"><path d="M5 4v12M16 4.500v11L7.500 10z" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+        <button id="play" type="button" title="Play" disabled><svg viewBox="0 0 20 20" id="playIcon"><path d="M6 3.500v13l11-6.500z" fill="currentColor"/></svg></button>
+        <button id="next" type="button" title="The next one" disabled><svg viewBox="0 0 20 20"><path d="M15 4v12M4 4.500v11l8.500-5.500z" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+        <button id="again" type="button" title="Play this one again when it ends" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M4 9V7.500A2.500 2.500 0 0 1 6.500 5H16M13.500 2.500 16 5l-2.500 2.500M16 11v1.500a2.500 2.500 0 0 1-2.500 2.500H4M6.500 17.500 4 15l2.500-2.500" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <div id="line"><span id="at">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" disabled aria-label="Where in the song"><span id="of">0:00</span></div>
+    </div>
+    <div id="side2">
+      <div class="verdicts"><button class="vb good" id="good" type="button" disabled>Good</button><button class="vb bad" id="bad" type="button" disabled>Bad</button></div>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.500h3l4-3.500v12l-4-3.500H3z" fill="currentColor"/><path d="M13 7a4 4 0 0 1 0 6M15 4.500a7.500 7.500 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round"/></svg>
+      <input id="vol" type="range" min="0" max="100" value="80" aria-label="Volume">
+    </div>
+  </div>
+</div>
+<aside id="drawer" aria-label="The song"></aside>
+<div id="toast" role="status"></div>
+<audio id="audio" preload="none"></audio>
+<script src="/listen/catalog/catalog.js"></script>
+</body>
+</html>

@@ -177,6 +177,16 @@ New songs are heard before they are played, on the page of songs to hear,
 with its key, tempo, meter and length, and Good, Bad and Undo. A song comes into the player only
 on the listener's Good.
 
+Every song is in the catalog, `http://<music machine>:8765/listen/catalog`: one page to search,
+to browse by style, zone, kind of place, moment and date, and to play any song whole, with Good
+and Bad. Each song says where it stands (in the player, coming in at the next build, resting and
+why) and opens to its sheet read in a musician's words, the zones the game plays it in, its
+family's other takes and its history. The catalog is a database (`var/catalog.sqlite3`) read from
+the studio's files by `tools/catalog.py`, again every minute while `catalog.py watch` runs; nothing
+is written by hand. The page's zone icons and loading-screen drawings are Blizzard Entertainment's,
+fetched by `tools/catalog_art.py` from a public mirror of the game's interface art into `var/`
+and never committed here; without them the page draws plain tiles.
+
 ## How it works
 
 <p align="center">
@@ -427,6 +437,9 @@ The server keeps the listener's word in two logs beside its others, one JSON obj
 | `POST /api/verdict` | `{"verdict": "good" \| "bad" \| "clear", "from": "page" \| "phone" \| "listen", "track": "<style>/<family>/<take>"}` is a verdict on the whole song; without `track` it is on the song that is sounding. A track may be any staged take, in the player or resting. It answers with the song and the verdict that now stands; with 409 and a sentence when no song is sounding, 404 for a take neither staged nor in the bucket that plays, 400 for a request it cannot read, 500 when the take's `track.json` cannot be read or the verdict cannot be written |
 | `GET /api/verdicts` | The verdicts that stand: `{"good": [tracks], "bad": [tracks]}` |
 | `GET /now` | The page for a phone |
+| `GET /listen/catalog` | The catalog page: every song, searched, browsed and played |
+| `GET /api/catalog` | Everything the catalog page lists (songs, zones, the verdicts' patterns, what waits to be recorded), gzipped; with `?since=N` and nothing changed since version N, `{"version": N, "unchanged": true}` |
+| `GET /api/catalog/song?track=<style>/<family>/<take>` | One song whole: its traits, its sheet's history, its family's other takes |
 | `GET /api/music` | The music's state; `song` is the song sounding (`track`, `title`, `style`, `piece`, `pieces`, `verdict`), and `verdicts` the last five given |
 
 The studio cannot hear, so it measures, and three models that listen can read a take
@@ -521,6 +534,8 @@ on paper.
 | `uv run --no-sync python ../tools/fresh_bucket.py <style> --beside` | Rebuilds a style's bucket from everything staged now, beside the one that plays, with the server running |
 | `uv run --no-sync python ../tools/fresh_bucket.py <style> --swap` | Puts that bucket in its place, or with `--swap-back` the one before it back. Stop the server first: it takes seconds |
 | `uv run --no-sync python ../tools/listen.py [style]` | A listening page and a mixer for every staged track, at `/listen/` |
+| `uv run --no-sync python ../tools/catalog.py [sync \| watch \| find <words> \| serve]` | The catalog of every song: what it holds; the studio's files read into it (`sync`, and `watch` again every minute); the songs every word is found in; the page alone on a port of its own |
+| `uv run --no-sync python ../tools/catalog_art.py` | Fetches the catalog page's pictures (the game's zone icons and loading-screen drawings) into `var/listen/catalog-art/` |
 | `uv run --no-sync python ../tools/hear_page.py <tag> [<style>/<family>/<take> ...]` | The page of songs to hear, at `/listen/hear.html`: every take resting under the tag, and the ones named, each whole, with Good, Bad and Undo |
 | `uv run --no-sync python ../tools/rest.py heard <style> [--dry]` | Takes the listener's verdicts in, before a build: a resting song called good comes back, a song in the player called bad rests |
 | `uv run --no-sync python ../tools/soak.py [style]` | A pretend evening played through the running server and a hidden browser, to see what was chosen and whether it played cleanly |

@@ -102,7 +102,7 @@ def test_a_page_with_no_demos_written_has_no_demos_heading_and_links_the_pages_i
     page = (var / "listen" / "now.html").read_text(encoding="utf-8")
     assert "Demos and changes" not in page and "none written yet" not in page
     head = page[:page.index("<h2>In the player</h2>")]
-    assert all(link in head for link in ("href='/player'", "href='/now'", "href='hear.html'", "href='new.html'", "href='taste.html'"))
+    assert all(link in head for link in ("href='/player'", "href='/now'", "href='hear.html'", "href='new.html'", "href='taste.html'", "href='/listen/catalog'"))
     assert "gate.html" not in head and "judges.html" not in head
 
 

@@ -61,6 +61,7 @@ say "begun in $HERE on $(git -C "$HERE" rev-parse --short HEAD 2> /dev/null || e
 a="not run"; b="not run"; c="not run"
 if want A; then
     run --ignore tests/test_forever_engine.py --ignore tests/test_player_page.py --ignore tests/test_server.py --ignore tests/test_pieces_page.py \
+        --ignore tests/test_catalog_page.py \
         --deselect tests/test_beacon_image.py::test_a_search_band_from_a_4k_screen_is_read_quickly > "$OUT/a.txt" 2>&1
     a=$?; say "part A (exit $a): $(tail -n 1 "$OUT/a.txt")"
 fi
@@ -77,7 +78,7 @@ if want B; then
             say "FREEROCK_SUITE_FREEZE is set and systemctl --user has no groups here: nothing is frozen"
         fi
     fi
-    run tests/test_pieces_page.py tests/test_player_page.py tests/test_server.py > "$OUT/b.txt" 2>&1
+    run tests/test_pieces_page.py tests/test_player_page.py tests/test_server.py tests/test_catalog_page.py > "$OUT/b.txt" 2>&1
     b=$?
     if [ -n "$frozen" ]; then thaw; say "thawed"; fi
     trap - EXIT INT TERM HUP
